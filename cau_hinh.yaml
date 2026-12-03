@@ -1,0 +1,34 @@
+thong_tin:
+  ma_lop: "24KDL"
+  nhom: "16"
+  thanh_vien:
+    - "24280029 - Nguyễn Minh Trung"
+    - "24280028 - Phạm Quốc Triều"
+    - "24280027 - Lâm Nhật Tiến"
+
+duong_dan:
+  ilostat: data/raw/EMP_TEMP_SEX_OC2_NB_A.csv.gz
+  diem_phoi_nhiem: data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx
+  quoc_gia: data/external/world_bank_countries.json
+  du_lieu_noi: data/interim/du_lieu_da_noi.csv.gz
+  du_lieu_sach: data/processed/phoi_nhiem_viec_lam.csv.gz
+  thu_muc_ket_qua: ket_qua
+  tep_nhat_ky: ket_qua/nhat_ky.log
+
+lam_sach:
+  nam_bat_dau: 2022
+  nam_ket_thuc: 2025
+  mau_isco2: '^OC2_ISCO08_(\d{2})$'
+  cot_bat_buoc:
+    ilostat: [ref_area, source, indicator, sex, classif1, time, obs_value]
+    diem_phoi_nhiem: [ISCO_08, mean_score_2025]
+    quoc_gia: [id, region.id, incomeLevel.id]
+
+phan_tich:
+  nam_dau: 2022
+  nam_cuoi: 2025
+  seed: 20262
+
+bieu_do:
+  dpi: 180
+  dinh_dang: png
