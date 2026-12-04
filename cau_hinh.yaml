@@ -7,11 +7,11 @@ thong_tin:
     - "24280027 - Lâm Nhật Tiến"
 
 duong_dan:
-  ilostat: data/raw/EMP_TEMP_SEX_OC2_NB_A.csv.gz
+  ilostat: data/raw/EMP_TEMP_SEX_OC2_NB_A.csv
   diem_phoi_nhiem: data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx
   quoc_gia: data/external/world_bank_countries.json
-  du_lieu_noi: data/interim/du_lieu_da_noi.csv.gz
-  du_lieu_sach: data/processed/phoi_nhiem_viec_lam.csv.gz
+  du_lieu_noi: data/interim/du_lieu_da_noi.csv
+  du_lieu_sach: data/processed/phoi_nhiem_viec_lam.csv
   thu_muc_ket_qua: ket_qua
   tep_nhat_ky: ket_qua/nhat_ky.log
 
@@ -37,7 +37,7 @@ tai_du_lieu:
   url_mau: "https://drive.google.com/uc?export=download&id={id}"
   timeout_giay: 60
   tep:
-    isolat:
+    ilostat:
       id_drive: "11UEPqwACrvXC1I1a3kisJ5WNrJAso6km"
       sha256: ""
     diem_phoi_nhiem:
