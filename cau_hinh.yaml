@@ -32,3 +32,17 @@ phan_tich:
 bieu_do:
   dpi: 180
   dinh_dang: png
+
+tai_du_lieu:
+  url_mau: "https://drive.google.com/uc?export=download&id={id}"
+  timeout_giay: 60
+  tep:
+    isolat:
+      id_drive: "11UEPqwACrvXC1I1a3kisJ5WNrJAso6km"
+      sha256: ""
+    diem_phoi_nhiem:
+      id_drive: "1-85w9ZwMuTzgfQaqqDcCzWNIbG6adEsG"
+      sha256: ""
+    quoc_gia:
+      id_drive: "171FzvYnJAJA65Axs9CfnIczYV-QrGQ6I"
+      sha256: ""
