@@ -7,21 +7,73 @@ sys.path.insert(0, str(Path.cwd().parent))
 from phoi_nhiem_ai.lop_co_so import CauHinhDuAn
 
 
-class Nghe:
-    """Một công việc trong NguonDiemPhoiNhiem"""
-    def __init__(self, ten, ma_nghe):
-        '''ten là cột Title, ma_nghe là cột ISCO_08'''
-        self.ten = ten
-        self.ma_nghe = ma_nghe
 
-class NhiemVu(Nghe):
-    """Một nhiệm vụ (task) của công việc"""
-    def __init__(self, ten, ma_nghe, id, mo_ta, diem_phoi_nhiem):
+class NhiemVu():
+    """Một nhiệm vụ (task) của nghề nghiệp"""
+    def __init__(self, ma_nghe, id, mo_ta, diem_phoi_nhiem):
         '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem chưa chốt'''
-        super().__init__(ten, ma_nghe)
+        self.ma_nghe = ma_nghe
         self.id = id
         self.mo_ta = mo_ta
-        self.diem_phoi_nhiem = diem_phoi_nhiem 
+        self.diem_phoi_nhiem = diem_phoi_nhiem
+    
+    @classmethod
+    def tu_dong(cls, dong: pd.DataFrame):
+        '''dong là df 1 dòng x N cột được trích ra bằng .iloc[[0]]
+        dong phải có thứ tự (ISCO_08, taskID, Task_ISCO, diem_phoi_nhiem)'''
+        dong_moi = dong.tolist()
+        return cls(*dong_moi)
+
+    def __repr__(self):
+        return f"{type(self).__name__}({self.ma_nghe}, {self.id}, {self.diem_phoi_nhiem:.4f})"
+
+    def __eq__(self, khac):
+        '''bang nhau khi trung ma_nghe, trung id, trung diem_phoi_nhiem'''
+        if not isinstance(khac, NhiemVu):
+            return NotImplemented
+        return (type(self), self.ma_nghe, self.id, self.diem_phoi_nhiem) == (type(khac), khac.ma_nghe, khac.id, khac.diem_phoi_nhiem)
+
+    def __hash__(self):
+        return hash((type(self), self.ma_nghe, self.id, self.diem_phoi_nhiem))
+
+
+class Nghe:
+    """Một nghề nghiệp trong NguonDiemPhoiNhiem"""
+    def __init__(self, ma_nghe, ten):
+        '''ten là cột Title, ma_nghe là cột ISCO_08
+        _nhiem_vu chứa các task của nghề này
+        '''
+        self.ma_nghe = ma_nghe
+        self.ten = ten
+        self._nhiem_vu = []
+
+    def them_nhiem_vu(self, nhiem_vu: NhiemVu):
+        '''nếu không trùng ma_nghe thì không thêm'''
+        if self.ma_nghe == nhiem_vu.ma_nghe:
+            self._nhiem_vu.append(nhiem_vu)
+
+    def __repr__(self):
+        return f"{type(self).__name__}({self.ma_nghe}, {self.ten}, {len(self)} nhiem vu)"
+
+    def __len__(self):
+        return len(self._nhiem_vu)
+
+    def __getitem__(self, i):
+        return self._nhiem_vu[i]
+
+    def __eq__(self, khac):
+        '''bang nhau khi trung ma_nghe, trung ten'''
+        if not isinstance(khac, Nghe):
+            return NotImplemented
+        return (type(self), self.ma_nghe, self.ten) == (type(khac), khac.ten)
+
+    def __hash__(self):
+        return hash((type(self), self.ma_nghe, self.ten))
+
+
+class CacNghe:
+    """Dict chứa các nghề"""
+
 
 class PhanTichPhoiNhiem:
     """Tính các chỉ số phơi nhiễm."""
