@@ -4,8 +4,8 @@ from pathlib import Path
 
 import yaml
 
-from .lop_co_so import LoiCauHinh
-
+class LoiCauHinh(Exception):
+    """Lỗi cấu hình dự án."""
 
 class CauHinhDuAn:
     """Cấu hình dùng chung của dự án."""

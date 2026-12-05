@@ -19,10 +19,6 @@ class BangRongError(LoiDuLieu):
     """Lỗi bảng dữ liệu rỗng."""
 
 
-class LoiCauHinh(Exception):
-    """Lỗi cấu hình dự án."""
-
-
 class NguonDuLieu(ABC):
     """Lớp cơ sở cho các nguồn dữ liệu."""
     
