@@ -7,6 +7,21 @@ sys.path.insert(0, str(Path.cwd().parent))
 from phoi_nhiem_ai.lop_co_so import CauHinhDuAn
 
 
+class Nghe:
+    """Một công việc trong NguonDiemPhoiNhiem"""
+    def __init__(self, ten, ma_nghe):
+        '''ten là cột Title, ma_nghe là cột ISCO_08'''
+        self.ten = ten
+        self.ma_nghe = ma_nghe
+
+class NhiemVu(Nghe):
+    """Một nhiệm vụ (task) của công việc"""
+    def __init__(self, ten, ma_nghe, id, mo_ta, diem_phoi_nhiem):
+        '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem chưa chốt'''
+        super().__init__(ten, ma_nghe)
+        self.id = id
+        self.mo_ta = mo_ta
+        self.diem_phoi_nhiem = diem_phoi_nhiem 
 
 class PhanTichPhoiNhiem:
     """Tính các chỉ số phơi nhiễm."""
