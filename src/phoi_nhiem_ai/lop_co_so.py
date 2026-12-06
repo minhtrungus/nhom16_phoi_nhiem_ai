@@ -46,7 +46,7 @@ class NguonDuLieu(ABC):
             DataFrame chứa dữ liệu đã nạp
             
         Ngoai le:
-            NotImplementedError: Nếu lớp con không triển khai phương thức này
+            Khong co
         """
         ...
     
@@ -94,7 +94,7 @@ class NguonDuLieu(ABC):
         Ngoai le:
             Khong có
         """
-        return f"{self.ten_nguon}(duong_dan={self.duong_dan})"
+        return f"{self.ten_nguon}({self.duong_dan.as_posix()!r})"
 
 
 class BoDuLieuPhoiNhiem:

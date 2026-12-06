@@ -1,12 +1,13 @@
 """Nạp dữ liệu từ các tệp nguồn."""
 
 import urllib.request
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from .cau_hinh import CauHinhDuAn
-from .lop_co_so import NguonDuLieu, LoiDuLieu
+from .lop_co_so import NguonDuLieu, LoiDuLieu, BangRongError
 
 class BoTaiDuLieu:
     """ Đảm bao file dữ liệu tồn tại trên máy """
@@ -60,7 +61,68 @@ class NguonILOSTAT(NguonDuLieu):
     """Nguồn dữ liệu việc làm ILOSTAT."""
 
     def nap(self) -> pd.DataFrame:
-        raise NotImplementedError
+        """ Đọc .csv, lọc năm, tách mã nghề 2 số từ classif1
+        Tham so:
+            khong co
+        Tra ve:
+            DataFrame 6 cột ref_area, source, sex, isco2, time, obs_value
+
+        Ngoai le:
+            LoiDuLieu: khi khong thay tep.
+            BangRongError: khi tep rong hoac khong con dong nao sau khi loc.
+            ThieuCotError: khi thieu cot bat buoc.
+        """
+        cau_hinh = self.cau_hinh.du_lieu["lam_sach"]
+        
+        df = self._doc_csv()
+        if df.empty:
+            raise BangRongError(f"Bảng rỗng: {self.duong_dan.as_posix()!r}")
+        
+        self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["ilostat"])
+        
+        # 1.Lọc năm
+        df["time"] = pd.to_numeric(df["time"], errors="coerce")
+        df = df.loc[df["time"].between(cau_hinh["nam_bat_dau"], cau_hinh["nam_ket_thuc"])].copy()
+        
+        # 2.Tách mã ISCO-2
+        so_dong_truoc = len(df)
+        df["isco2"] = df["classif1.label"].str.extract(cau_hinh["mau_isco2"])[0]
+        
+        df = df.loc[df["isco2"].notna()].copy()
+        
+        so_dong_bo = so_dong_truoc - len(df)
+        
+        logging.info(
+            "Đã loại %d dòng không khớp mã ISCO-2",
+            so_dong_bo
+        )
+        
+        # 3.Bảng rỗng
+        if df.empty:
+            raise BangRongError("Bảng dữ liệu rỗng sau khi nạp")
+        
+        # 4.Đổi tên các cột
+        df = df.rename(columns = {
+            "ref_area.label": "ref_area",
+            "source.label": "source",
+            "sex.label": "sex"
+        })
+        return df[["ref_area", "source", "sex", "isco2", "time", "obs_value"]]
+    
+    def _doc_csv(self) -> pd.DataFrame:
+        """Doc tep CSV, doi loi cua pandas thanh loi cua du an.
+        Tham so:
+            Khong co
+        
+        Tra ve:
+            dataframe bộ dữ liệu ILOSTAT
+        """
+        try:
+            return pd.read_csv(self.duong_dan, low_memory = False)
+        except FileNotFoundError as loi:
+            raise LoiDuLieu(f"Khong tim thay tep: {self.duong_dan.as_posix()!r}") from loi
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(f"Bang rong: {self.duong_dan.as_posix()!r}") from loi
 
 
 class NguonDiemPhoiNhiem(NguonDuLieu):
