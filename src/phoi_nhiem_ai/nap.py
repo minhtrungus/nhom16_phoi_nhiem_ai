@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from .lop_co_so import CauHinhDuAn, NguonDuLieu, LoiDuLieu
+from .lop_co_so import NguonDuLieu, LoiDuLieu
+from .cau_hinh import CauHinhDuAn
 
 class BoTaiDuLieu:
     """ Đảm bao file dữ liệu tồn tại trên máy """
