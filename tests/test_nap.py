@@ -6,11 +6,12 @@ import pandas as pd
 import pytest
 
 from phoi_nhiem_ai.lop_co_so import BangRongError, LoiDuLieu, ThieuCotError
-from phoi_nhiem_ai.nap import NguonILOSTAT
+from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem
 
 MAU_ILOSTAT = "tests/du_lieu_mau/ilostat_mau.csv"
+MAU_DIEM = "tests/du_lieu_mau/diem_mau.xlsx"
 
-
+#==================TEST ILOSTAT==============================
 def test_nguon_ilostat_thuong(caplog):
     caplog.set_level(logging.INFO)
     ket_qua = NguonILOSTAT(MAU_ILOSTAT).nap()
@@ -39,3 +40,29 @@ def test_nguon_ilostat_khong_con_dong(tmp_path):
 def test_nguon_ilostat_thieu_tep(tmp_path):
     with pytest.raises(LoiDuLieu, match="khong_ton_tai.csv"):
         NguonILOSTAT(tmp_path / "khong_ton_tai.csv").nap()
+
+
+#==================TEST DIEM_PHOI_NHIEM=========================
+def test_nap_diem_gop_theo_nghe():
+    """Kiểm tra gộp theo nghề 4 chữ số trước khi gộp ISCO-2."""
+    ket_qua = NguonDiemPhoiNhiem(MAU_DIEM).nap()
+    diem = ket_qua.set_index("isco2")["diem_phoi_nhiem_isco2"]
+    
+    assert diem["25"] == pytest.approx(0.8)
+    assert diem["61"] == pytest.approx(0.2)
+
+def test_nap_diem_giu_so_khong_dau():
+    """Kiểm tra mã ISCO-2 vẫn giữ số 0 ở đầu."""
+    ket_qua = NguonDiemPhoiNhiem(MAU_DIEM).nap()
+    diem = ket_qua.set_index("isco2")["diem_phoi_nhiem_isco2"]
+
+    assert set(ket_qua["isco2"]) == {"01", "25", "61"}
+    assert diem["01"] == pytest.approx(0.5)
+
+def test_nap_diem_tep_hong(tmp_path):
+    """Kiểm tra xử lý khi tệp đầu vào không phải Excel hợp lệ."""
+    tep_hong = tmp_path / "hong.xlsx"
+    tep_hong.write_text("day la tep hong", encoding="utf-8")
+
+    with pytest.raises(LoiDuLieu, match="hong.xlsx"):
+        NguonDiemPhoiNhiem(tep_hong).nap()
