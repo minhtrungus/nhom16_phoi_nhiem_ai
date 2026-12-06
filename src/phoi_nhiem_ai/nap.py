@@ -186,6 +186,32 @@ class NguonWorldBank(NguonDuLieu):
         raise NotImplementedError
 
 
+CAC_LOP_NGUON = {
+    ".csv": NguonILOSTAT,
+    ".xlsx": NguonDiemPhoiNhiem,
+    ".json": NguonWorldBank,
+}
+
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
-    """Nạp dữ liệu từ tệp."""
-    raise NotImplementedError
+    """Nạp dữ liệu từ tệp.
+
+    Tham số:
+        duong_dan: Đường dẫn đến tệp.
+
+    Trả về:
+        DataFrame chứa dữ liệu đã được nạp.
+
+    Ngoại lệ:
+        LoiDuLieu: Khi đuôi tệp không được hỗ trợ.
+    """
+    duong_dan = Path(duong_dan)
+
+    lop = CAC_LOP_NGUON.get(duong_dan.suffix.lower())
+
+    if lop is None:
+        raise LoiDuLieu(
+            f"Khong ho tro duoi tep: {duong_dan.as_posix()!r}"
+        )
+
+    return lop(duong_dan).nap()
+    

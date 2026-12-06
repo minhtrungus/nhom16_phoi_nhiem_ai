@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from phoi_nhiem_ai.lop_co_so import BangRongError, LoiDuLieu, ThieuCotError
-from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem
+from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem, nap_du_lieu
 
 MAU_ILOSTAT = "tests/du_lieu_mau/ilostat_mau.csv"
 MAU_DIEM = "tests/du_lieu_mau/diem_mau.xlsx"
@@ -16,10 +16,10 @@ def test_nguon_ilostat_thuong(caplog):
     caplog.set_level(logging.INFO)
     ket_qua = NguonILOSTAT(MAU_ILOSTAT).nap()
     assert ket_qua.columns.tolist() == ["ref_area", "source", "sex", "isco2", "time", "obs_value"]
-    assert len(ket_qua) == 5
     assert set(ket_qua["isco2"]) == {"25", "61"}
     assert ket_qua["time"].between(2022, 2025).all()
     assert any("2 dòng" in r.getMessage() for r in caplog.records)
+    assert len(nap_du_lieu(MAU_ILOSTAT)) == 5
 
 
 def test_nguon_ilostat_thieu_cot(tmp_path):
@@ -50,7 +50,9 @@ def test_nap_diem_gop_theo_nghe():
     
     assert diem["25"] == pytest.approx(0.8)
     assert diem["61"] == pytest.approx(0.2)
-
+    assert len(nap_du_lieu(MAU_DIEM)) == 3
+    
+    
 def test_nap_diem_giu_so_khong_dau():
     """Kiểm tra mã ISCO-2 vẫn giữ số 0 ở đầu."""
     ket_qua = NguonDiemPhoiNhiem(MAU_DIEM).nap()
@@ -58,6 +60,7 @@ def test_nap_diem_giu_so_khong_dau():
 
     assert set(ket_qua["isco2"]) == {"01", "25", "61"}
     assert diem["01"] == pytest.approx(0.5)
+
 
 def test_nap_diem_tep_hong(tmp_path):
     """Kiểm tra xử lý khi tệp đầu vào không phải Excel hợp lệ."""
