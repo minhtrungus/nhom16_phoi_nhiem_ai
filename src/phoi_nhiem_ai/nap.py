@@ -1,12 +1,13 @@
 """Nạp dữ liệu từ các tệp nguồn."""
 
 import urllib.request
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from .cau_hinh import CauHinhDuAn
-from .lop_co_so import NguonDuLieu, LoiDuLieu
+from .lop_co_so import NguonDuLieu, LoiDuLieu, BangRongError
 
 class BoTaiDuLieu:
     """ Đảm bao file dữ liệu tồn tại trên máy """
@@ -60,14 +61,122 @@ class NguonILOSTAT(NguonDuLieu):
     """Nguồn dữ liệu việc làm ILOSTAT."""
 
     def nap(self) -> pd.DataFrame:
-        raise NotImplementedError
+        """ Đọc .csv, lọc năm, tách mã nghề 2 số từ classif1
+        Tham so:
+            khong co
+        Tra ve:
+            DataFrame 6 cột ref_area, source, sex, isco2, time, obs_value
+
+        Ngoai le:
+            LoiDuLieu: khi khong thay tep.
+            BangRongError: khi tep rong hoac khong con dong nao sau khi loc.
+            ThieuCotError: khi thieu cot bat buoc.
+        """
+        cau_hinh = self.cau_hinh.du_lieu["lam_sach"]
+        
+        df = self._doc_csv()
+        if df.empty:
+            raise BangRongError(f"Bảng rỗng: {self.duong_dan.as_posix()!r}")
+        
+        self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["ilostat"])
+        
+        # 1.Lọc năm
+        df["time"] = pd.to_numeric(df["time"], errors="coerce")
+        df = df.loc[df["time"].between(cau_hinh["nam_bat_dau"], cau_hinh["nam_ket_thuc"])].copy()
+        
+        # 2.Tách mã ISCO-2
+        so_dong_truoc = len(df)
+        df["isco2"] = df["classif1.label"].str.extract(cau_hinh["mau_isco2"])[0]
+        
+        df = df.loc[df["isco2"].notna()].copy()
+        
+        so_dong_bo = so_dong_truoc - len(df)
+        
+        logging.info(
+            "Đã loại %d dòng không khớp mã ISCO-2",
+            so_dong_bo
+        )
+        
+        # 3.Bảng rỗng
+        if df.empty:
+            raise BangRongError("Bảng dữ liệu rỗng sau khi nạp")
+        
+        # 4.Đổi tên các cột
+        df = df.rename(columns = {
+            "ref_area.label": "ref_area",
+            "source.label": "source",
+            "sex.label": "sex"
+        })
+        return df[["ref_area", "source", "sex", "isco2", "time", "obs_value"]]
+    
+    def _doc_csv(self) -> pd.DataFrame:
+        """Doc tep CSV, doi loi cua pandas thanh loi cua du an.
+        Tham so:
+            Khong co
+        
+        Tra ve:
+            dataframe bộ dữ liệu ILOSTAT
+        """
+        try:
+            return pd.read_csv(self.duong_dan, low_memory = False)
+        except FileNotFoundError as loi:
+            raise LoiDuLieu(f"Khong tim thay tep: {self.duong_dan.as_posix()!r}") from loi
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(f"Bang rong: {self.duong_dan.as_posix()!r}") from loi
 
 
 class NguonDiemPhoiNhiem(NguonDuLieu):
     """Nguồn điểm phơi nhiễm ILO–NASK."""
 
     def nap(self) -> pd.DataFrame:
-        raise NotImplementedError
+        """ Đọc Excel điểm và trả bảng 2 cột isco2, diem_phoi_nhiem_isco2
+        Tham so:
+            Khong co
+        
+        Tra ve:
+            DataFrame 2 cột, gồm mã isco2 và diem_phoi_nhiem_isco2
+        """
+        cau_hinh = self.cau_hinh.du_lieu["lam_sach"]
+        
+        df = self._doc_xlsx()
+        if df.empty:
+            raise BangRongError(f"Bảng rỗng: {self.duong_dan.as_posix()!r}")
+        
+        self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["diem_phoi_nhiem"])
+        
+        # 1. Nhóm theo nghề mỗi nghề thì lấy trung bình mean_score
+        theo_nghe = df.groupby(df["ISCO_08"], as_index = False)["mean_score_2025"].mean()
+        
+        # 2.Đỏi tên thành diem_phoi_nhiem_isco2 và chuẩn hóa mã lên nghề cấp 2
+        theo_nghe["isco2"] = theo_nghe["ISCO_08"].str.strip().str.zfill(4).str[:2]
+        ket_qua = theo_nghe.groupby("isco2", as_index=False)["mean_score_2025"].mean()
+        
+        ket_qua = ket_qua.rename(columns = {
+            "mean_score_2025": "diem_phoi_nhiem_isco2"
+        })
+        return ket_qua
+
+    def _doc_xlsx(self) -> pd.DataFrame:
+        """Doc tep CSV, doi loi cua pandas thanh loi cua du an.
+        Tham so:
+            Khong co
+        
+        Tra ve:
+            dataframe bộ dữ liệu ILOSTAT
+            
+        Ngoai le:
+            LoiDuLieu: khi khong thay tep.
+            BangRongError: khi tep rong hoac khong con dong nao sau khi loc.
+            ThieuCotError: khi thieu cot bat buoc.
+        """
+        try:
+            return pd.read_excel(self.duong_dan, dtype={"ISCO_08": str})
+        except FileNotFoundError as loi:
+            raise LoiDuLieu(f"Khong tim thay tep: {self.duong_dan.as_posix()!r}") from loi
+        except pd.errors.EmptyDataError as loi:
+            raise BangRongError(f"Bang rong: {self.duong_dan.as_posix()!r}") from loi
+        except ValueError as loi:
+            raise LoiDuLieu(f"Tep khong phai la file excel: {self.duong_dan.as_posix()!r}") from loi
 
 
 class NguonWorldBank(NguonDuLieu):
@@ -77,6 +186,32 @@ class NguonWorldBank(NguonDuLieu):
         raise NotImplementedError
 
 
+CAC_LOP_NGUON = {
+    ".csv": NguonILOSTAT,
+    ".xlsx": NguonDiemPhoiNhiem,
+    ".json": NguonWorldBank,
+}
+
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
-    """Nạp dữ liệu từ tệp."""
-    raise NotImplementedError
+    """Nạp dữ liệu từ tệp.
+
+    Tham số:
+        duong_dan: Đường dẫn đến tệp.
+
+    Trả về:
+        DataFrame chứa dữ liệu đã được nạp.
+
+    Ngoại lệ:
+        LoiDuLieu: Khi đuôi tệp không được hỗ trợ.
+    """
+    duong_dan = Path(duong_dan)
+
+    lop = CAC_LOP_NGUON.get(duong_dan.suffix.lower())
+
+    if lop is None:
+        raise LoiDuLieu(
+            f"Khong ho tro duoi tep: {duong_dan.as_posix()!r}"
+        )
+
+    return lop(duong_dan).nap()
+    
