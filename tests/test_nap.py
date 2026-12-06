@@ -5,7 +5,7 @@ import logging
 import pandas as pd
 import pytest
 
-from phoi_nhiem_ai.lop_co_so import BangRongError, LoiDuLieu, ThieuCotError
+from phoi_nhiem_ai.lop_co_so import NguonDuLieu, BangRongError, LoiDuLieu, ThieuCotError
 from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem, nap_du_lieu
 
 MAU_ILOSTAT = "tests/du_lieu_mau/ilostat_mau.csv"
@@ -51,8 +51,9 @@ def test_nap_diem_gop_theo_nghe():
     assert diem["25"] == pytest.approx(0.8)
     assert diem["61"] == pytest.approx(0.2)
     assert len(nap_du_lieu(MAU_DIEM)) == 3
-    
-    
+
+
+
 def test_nap_diem_giu_so_khong_dau():
     """Kiểm tra mã ISCO-2 vẫn giữ số 0 ở đầu."""
     ket_qua = NguonDiemPhoiNhiem(MAU_DIEM).nap()
@@ -69,3 +70,34 @@ def test_nap_diem_tep_hong(tmp_path):
 
     with pytest.raises(LoiDuLieu, match="hong.xlsx"):
         NguonDiemPhoiNhiem(tep_hong).nap()
+
+#=======================TEST NAP_DU_LIEU==========================
+def test_nap_du_lieu_tep_rong(tmp_path):
+    """ Kiểm tra tệp CSV rỗng được chuyển thành BangRongError """
+    tep = tmp_path / "rong.csv"
+    tep.touch()             # tạo tệp rỗng nếu chưa tồn tại
+    
+    with pytest.raises(BangRongError):
+        nap_du_lieu(tep)
+
+
+def test_nap_du_lieu_duoi_la(tmp_path):
+    """ Kiểm tra lỗi khi đuôi tệp không đọc được """
+    tep = tmp_path / "duoi_la.txt"
+    
+    with pytest.raises(LoiDuLieu, match = "duoi tep"):
+        nap_du_lieu(tep)
+
+
+#=======================TEST NGUON_DU_LIEU===========================
+def test_nguon_du_lieu_khong_tao_duoc_truc_tiep():
+    """Kiểm tra không thể khởi tạo lớp trừu tượng."""
+    with pytest.raises(TypeError):
+        NguonDuLieu(MAU_ILOSTAT)
+
+
+def test_nguon_repr_dung_duong_dan_tuong_doi():
+    """Kiểm tra biểu diễn đối tượng sử dụng đường dẫn tương đối."""
+    ket_qua = repr(NguonILOSTAT(MAU_ILOSTAT))
+
+    assert ket_qua == f"NguonILOSTAT('{MAU_ILOSTAT}')"
