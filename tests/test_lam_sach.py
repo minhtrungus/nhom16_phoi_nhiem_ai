@@ -49,3 +49,17 @@ def test_lam_sach_sua_kieu():
     sau = lam_sach(_bang_loi())
     assert sau["obs_value"].dtype == "float64"
     assert "01" in set(sau["isco2"])
+
+def test_lam_sach_bang_mau_khong_doi_so_dong():
+    """ Kiểm tra với tệp mẫu chuẩn có thiếu dòng sau khi lam_sach không """
+    bang_goc = pd.read_csv(MAU_BANG_NOI, dtype = {"isco2": str})
+    ket_qua = lam_sach(bang_goc)
+    assert len(ket_qua) == 12
+    assert set(ket_qua["isco2"]) == {"25", "61"}
+    assert set(ket_qua["sex"]) == {"SEX_T", "SEX_M", "SEX_F"}
+
+def test_lam_sach_bang_loi_con_bon_dong():
+    """ Kiểm tra với _bang_loi sau khi lam_sach (con 4 dong) """
+    sau = lam_sach(_bang_loi())
+    assert sorted(sau["isco2"]) == ["01", "25", "25", "61"]
+    assert pd.api.types.is_integer_dtype(sau["time"])

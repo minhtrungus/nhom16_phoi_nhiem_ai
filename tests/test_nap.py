@@ -19,7 +19,6 @@ def test_nguon_ilostat_thuong(caplog):
     assert set(ket_qua["isco2"]) == {"25", "61"}
     assert ket_qua["time"].between(2022, 2025).all()
     assert any("2 dòng" in r.getMessage() for r in caplog.records)
-    assert len(nap_du_lieu(MAU_ILOSTAT)) == 5
 
 
 def test_nguon_ilostat_thieu_cot(tmp_path):
@@ -72,6 +71,16 @@ def test_nap_diem_tep_hong(tmp_path):
         NguonDiemPhoiNhiem(tep_hong).nap()
 
 #=======================TEST NAP_DU_LIEU==========================
+def test_nap_du_lieu_ilostat_thuong():
+    """Kiểm tra đuôi .csv chọn đúng lớp NguonILOSTAT."""
+    assert len(nap_du_lieu(MAU_ILOSTAT)) == 5
+
+
+def test_nap_du_lieu_diem_thuong():
+    """Kiểm tra đuôi .xlsx chọn đúng lớp NguonDiemPhoiNhiem."""
+    assert len(nap_du_lieu(MAU_DIEM)) == 3
+
+
 def test_nap_du_lieu_tep_rong(tmp_path):
     """ Kiểm tra tệp CSV rỗng được chuyển thành BangRongError """
     tep = tmp_path / "rong.csv"

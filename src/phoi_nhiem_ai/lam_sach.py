@@ -73,13 +73,17 @@ class BoLamSach:
     
     def _sua_kieu(self, df: pd.DataFrame) -> pd.DataFrame:
         """ Sửa kiểu các giá trị trong cột cho chuẩn """
-        for cot in self._cfg["cot_bat_buoc"]["cot_so"]:
+        for cot in self._cfg["cot_so"]:
             df[cot] = pd.to_numeric(df[cot], errors = "coerce")
         df["isco2"] = (df["isco2"].astype("string").str.strip().str.removesuffix(".0").str.zfill(2))
         return df
     
     def _chuan_hoa_danh_muc(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Chuan hoa danh muc"""
+        """Bo khoang trang thua o cot danh muc; doi nhan gioi sang SEX_T/SEX_M/SEX_F"""
+        for cot in self._cfg["cot_danh_muc"]:
+            df[cot] = df[cot].astype("string").str.strip().str.replace(r"s+", " ", regex = True)
+        gioi = df["sex"].str.upper()
+        df["sex"] = gioi.map(self._cfg["anh_xa_gioi"]).fillna(gioi)
         return df
     
     def _bo_trung(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -88,6 +92,11 @@ class BoLamSach:
     
     def _xu_ly_thieu(self, df: pd.DataFrame) -> pd.DataFrame:
         """Xu ly gia tri thieu"""
+        giu = df["obs_value"] >= 0
+        for cot in self._cfg["bo_dong_neu_thieu"]:
+            giu = giu & df[cot].notna()
+        df = df[giu].copy()
+        df["time"] = df["time"].astype("int64")
         return df
 
 
