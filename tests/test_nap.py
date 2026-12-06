@@ -58,7 +58,7 @@ def test_nap_diem_giu_so_khong_dau():
     """Kiểm tra mã ISCO-2 vẫn giữ số 0 ở đầu."""
     ket_qua = NguonDiemPhoiNhiem(MAU_DIEM).nap()
     diem = ket_qua.set_index("isco2")["diem_phoi_nhiem_isco2"]
-
+    
     assert set(ket_qua["isco2"]) == {"01", "25", "61"}
     assert diem["01"] == pytest.approx(0.5)
 
@@ -67,7 +67,7 @@ def test_nap_diem_tep_hong(tmp_path):
     """Kiểm tra xử lý khi tệp đầu vào không phải Excel hợp lệ."""
     tep_hong = tmp_path / "hong.xlsx"
     tep_hong.write_text("day la tep hong", encoding="utf-8")
-
+    
     with pytest.raises(LoiDuLieu, match="hong.xlsx"):
         NguonDiemPhoiNhiem(tep_hong).nap()
 
@@ -99,5 +99,5 @@ def test_nguon_du_lieu_khong_tao_duoc_truc_tiep():
 def test_nguon_repr_dung_duong_dan_tuong_doi():
     """Kiểm tra biểu diễn đối tượng sử dụng đường dẫn tương đối."""
     ket_qua = repr(NguonILOSTAT(MAU_ILOSTAT))
-
+    
     assert ket_qua == f"NguonILOSTAT('{MAU_ILOSTAT}')"

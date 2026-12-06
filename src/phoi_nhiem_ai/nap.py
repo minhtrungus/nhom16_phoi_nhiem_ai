@@ -66,7 +66,7 @@ class NguonILOSTAT(NguonDuLieu):
             khong co
         Tra ve:
             DataFrame 6 cột ref_area, source, sex, isco2, time, obs_value
-
+        
         Ngoai le:
             LoiDuLieu: khi khong thay tep.
             BangRongError: khi tep rong hoac khong con dong nao sau khi loc.
@@ -81,7 +81,7 @@ class NguonILOSTAT(NguonDuLieu):
         self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["ilostat"])
         
         # 1.Lọc năm
-        df["time"] = pd.to_numeric(df["time"], errors="coerce")
+        df["time"] = pd.to_numeric(df["time"], errors = "coerce")
         df = df.loc[df["time"].between(cau_hinh["nam_bat_dau"], cau_hinh["nam_ket_thuc"])].copy()
         
         # 2.Tách mã ISCO-2
@@ -181,7 +181,7 @@ class NguonDiemPhoiNhiem(NguonDuLieu):
 
 class NguonWorldBank(NguonDuLieu):
     """Nguồn thông tin quốc gia World Bank."""
-
+    
     def nap(self) -> pd.DataFrame:
         raise NotImplementedError
 
@@ -194,24 +194,23 @@ CAC_LOP_NGUON = {
 
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     """Nạp dữ liệu từ tệp.
-
+    
     Tham số:
         duong_dan: Đường dẫn đến tệp.
-
+        
     Trả về:
         DataFrame chứa dữ liệu đã được nạp.
-
+        
     Ngoại lệ:
         LoiDuLieu: Khi đuôi tệp không được hỗ trợ.
     """
     duong_dan = Path(duong_dan)
-
+    
     lop = CAC_LOP_NGUON.get(duong_dan.suffix.lower())
-
+    
     if lop is None:
         raise LoiDuLieu(
             f"Khong ho tro duoi tep: {duong_dan.as_posix()!r}"
         )
-
     return lop(duong_dan).nap()
     
