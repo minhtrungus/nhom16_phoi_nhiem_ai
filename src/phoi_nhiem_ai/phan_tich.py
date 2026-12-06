@@ -11,7 +11,7 @@ from phoi_nhiem_ai.lop_co_so import CauHinhDuAn
 class NhiemVu():
     """Một nhiệm vụ (task) của nghề nghiệp"""
     def __init__(self, ma_nghe, id, mo_ta, diem_phoi_nhiem):
-        '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem chưa chốt'''
+        '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem là cột score_2025'''
         self.ma_nghe = ma_nghe
         self.id = id
         self.mo_ta = mo_ta
@@ -20,7 +20,7 @@ class NhiemVu():
     @classmethod
     def tu_dong(cls, dong: pd.DataFrame):
         '''dong là df 1 dòng x N cột được trích ra bằng .iloc[[0]]
-        dong phải có thứ tự (ISCO_08, taskID, Task_ISCO, diem_phoi_nhiem)'''
+        dong phải có thứ tự (ISCO_08, taskID, Task_ISCO, score_2025)'''
         dong_moi = dong.tolist()
         return cls(*dong_moi)
 
@@ -39,12 +39,14 @@ class NhiemVu():
 
 class Nghe:
     """Một nghề nghiệp trong NguonDiemPhoiNhiem"""
-    def __init__(self, ma_nghe, ten):
-        '''ten là cột Title, ma_nghe là cột ISCO_08
+    def __init__(self, ma_nghe, ten, nhom_phoi_nhiem):
+        '''ten là cột Title, ma_nghe là cột ISCO_08,
+        nhom_phoi_nhiem là cột potential25,
         _nhiem_vu chứa các task của nghề này
         '''
         self.ma_nghe = ma_nghe
         self.ten = ten
+        self.nhom_phoi_nhiem = nhom_phoi_nhiem
         self._nhiem_vu = []
 
     def them_nhiem_vu(self, nhiem_vu: NhiemVu):
@@ -53,7 +55,7 @@ class Nghe:
             self._nhiem_vu.append(nhiem_vu)
 
     def __repr__(self):
-        return f"{type(self).__name__}({self.ma_nghe}, {self.ten}, {len(self)} nhiem vu)"
+        return f"{type(self).__name__}({self.ma_nghe}, {self.ten}, {len(self)} nhiem vu, nhom {self.nhom_phoi_nhiem})"
 
     def __len__(self):
         return len(self._nhiem_vu)
@@ -65,10 +67,10 @@ class Nghe:
         '''bang nhau khi trung ma_nghe, trung ten'''
         if not isinstance(khac, Nghe):
             return NotImplemented
-        return (type(self), self.ma_nghe, self.ten) == (type(khac), khac.ten)
+        return (type(self), self.ma_nghe, self.ten, self.nhom_phoi_nhiem) == (type(khac), khac.ten, khac.nhom_phoi_nhiem)
 
     def __hash__(self):
-        return hash((type(self), self.ma_nghe, self.ten))
+        return hash((type(self), self.ma_nghe, self.ten, self.nhom_phoi_nhiem))
 
 
 class CacNghe:
