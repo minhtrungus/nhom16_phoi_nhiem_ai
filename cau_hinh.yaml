@@ -22,7 +22,7 @@ lam_sach:
   cot_bat_buoc:
     ilostat: [ref_area.label, source.label, sex.label, classif1.label, time, obs_value]
     diem_phoi_nhiem: [ISCO_08, mean_score_2025]
-    quoc_gia: [id, name, region.id, incomeLevel.id]
+    world_bank: [id, name, region.id, incomeLevel.id]
 
 phan_tich:
   nam_dau: 2022

@@ -7,6 +7,7 @@ import pandas as pd
 
 from .cau_hinh import CauHinhDuAn
 
+
 class LoiDuLieu(Exception):
     """Lỗi dữ liệu."""
 
@@ -21,14 +22,16 @@ class BangRongError(LoiDuLieu):
 
 class NguonDuLieu(ABC):
     """Lớp cơ sở cho các nguồn dữ liệu."""
-    
-    def __init__(self, duong_dan: str | Path, cau_hinh: CauHinhDuAn | None = None) -> None:
+
+    def __init__(
+        self, duong_dan: str | Path, cau_hinh: CauHinhDuAn | None = None
+    ) -> None:
         """Khởi tạo nguồn dữ liệu.
-        
+
         Tham so:
             duong_dan: Đường dẫn đến tệp dữ liệu
             cau_hinh: Cấu hình dự án (tùy chọn)
-        
+
         Tra ve:
             Khong có
         """
@@ -38,59 +41,59 @@ class NguonDuLieu(ABC):
     @abstractmethod
     def nap(self) -> pd.DataFrame:
         """Nạp dữ liệu từ nguồn, cam kết lớp con phải viết
-        
+
         Tham so:
             Khong có
-            
+
         Tra ve:
             DataFrame chứa dữ liệu đã nạp
-            
+
         Ngoai le:
             Khong co
         """
         ...
-    
+
     @staticmethod
     def kiem_tra_cot(df: pd.DataFrame, cot_bat_buoc: list[str]) -> None:
-        """ Kiểm tra các cột bắt buộc trong DataFrame.
+        """Kiểm tra các cột bắt buộc trong DataFrame.
         Tham so:
             df: DataFrame cần kiểm tra
             cot_bat_buoc: Danh sách tên cột bắt buộc
-        
+
         Tra ve:
             None nếu tất cả các cột bắt buộc đều có trong DataFrame
-        
+
         Ngoai le:
             ThieuCotError: Nếu thiếu bất kỳ cột bắt buộc nào
         """
         cot_thieu = [cot for cot in cot_bat_buoc if cot not in df.columns]
         if cot_thieu:
             raise ThieuCotError(f"Thiếu cột dữ liệu: {', '.join(cot_thieu)}")
-    
+
     @property
     def ten_nguon(self) -> str:
         """Lấy tên nguồn dữ liệu (tên lớp).
-        
+
         Tham so:
             Khong có
-        
+
         Tra ve:
             Tên lớp của nguồn dữ liệu
-        
+
         Ngoai le:
             Khong có
         """
         return self.__class__.__name__
-    
+
     def __repr__(self) -> str:
         """Trả về chuỗi đại diện cho đối tượng.
-        
+
         Tham so:
             Khong có
-        
+
         Tra ve:
             Chuỗi đại diện cho đối tượng
-        
+
         Ngoai le:
             Khong có
         """
