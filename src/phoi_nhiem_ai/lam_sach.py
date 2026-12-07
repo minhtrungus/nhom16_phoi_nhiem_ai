@@ -98,6 +98,39 @@ class BoLamSach:
         df = df[giu].copy()
         df["time"] = df["time"].astype("int64")
         return df
+    
+    def thong_ke(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+        """ Đếm số ô, số dòng đã xử lý theo bốn loại khuyết tâm
+        Tham so:
+            truoc: bảng trước khi làm sạch
+            sau: ket_qua cua lam_sach(truoc)
+        
+        Tra ve:
+            Từ điển đúng 4 khóa: gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa
+        
+        Ngoai le:
+            LoiDuLieu: khi 'sau' không là ket qua làm sạch của 'truoc'
+        """
+        b1 = self._sua_kieu(truoc.copy())
+        kieu_sai = sum(int((truoc[c].notna() & b1[c].isna()).sum()) for c in self._cfg["cot_so"])
+        b2 = self._chuan_hoa_danh_muc(b1.copy())
+        danh_muc = sum(int(self._o_doi(b1[c], b2[c]).sum()) for c in self._cfg["cot_danh_muc"])
+        b3 = self._bo_trung(b2)
+        b4 = self._xu_ly_thieu(b3)
+        if len(b4) != len(sau):
+            raise LoiDuLieu("'sau' khong phai ket qua cua 'truoc'")
+        return {
+            "gia_tri_thieu": len(b3) - len(b4),
+            "ban_ghi_trung": len(b2) - len(b3),
+            "kieu_sai": kieu_sai,
+            "danh_muc_chuan_hoa": danh_muc
+        }
+    
+    @staticmethod
+    def _o_doi(truoc: pd.Series, sau: pd.Series) -> pd.Series:
+        """Danh dau o co gia tri khac nhau; hai o cung thieu thi coi la giong nhau."""
+        return truoc.astype("string").fillna("<thieu>") != sau.astype("string").fillna("<thieu>")
+
 
 
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
@@ -116,5 +149,18 @@ def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     return BoLamSach().lam_sach(df)
 
 def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
-    """Thống kê kết quả làm sạch."""
-    raise NotImplementedError
+    """Thong ke ket qua lam sach.
+    
+    Tham so:
+        truoc: bang truoc khi lam sach.
+        sau: ket qua cua lam_sach(truoc).
+    
+    Tra ve:
+        Tu dien 4 khoa gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa.
+    
+    Ngoai le:
+        LoiDuLieu: khi `sau` khong phai ket qua lam sach cua `truoc`.
+    """
+    return BoLamSach().thong_ke(truoc, sau)
+    
+    

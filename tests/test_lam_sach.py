@@ -8,7 +8,7 @@ import pytest
 import pandas as pd
 import pytest
 
-from phoi_nhiem_ai.lam_sach import lam_sach
+from phoi_nhiem_ai.lam_sach import lam_sach, thong_ke_lam_sach
 from phoi_nhiem_ai.lop_co_so import BangRongError, LoiDuLieu, ThieuCotError
 
 MAU_BANG_NOI = "tests/du_lieu_mau/bang_da_noi.csv"
@@ -27,7 +27,7 @@ def _bang_loi() -> pd.DataFrame:
         "ma_vung": ["EAS"] * 8,
         "ma_thu_nhap": ["LMC"] * 6 + [None, None],
     })
-
+#==========================TEST LAM_SACH===================================
 def test_lam_sach_bang_rong():
     """ Kiểm tra tệp rỗng được chuẩn thành BangRongError"""
     with pytest.raises(BangRongError):
@@ -63,3 +63,26 @@ def test_lam_sach_bang_loi_con_bon_dong():
     sau = lam_sach(_bang_loi())
     assert sorted(sau["isco2"]) == ["01", "25", "25", "61"]
     assert pd.api.types.is_integer_dtype(sau["time"])
+
+#====================================TEST THONG_KE=======================================
+def test_thong_ke_tinh_tay():
+    """ Kiểm tra dict thong ke sau lam sach với _bang_loi """
+    truoc = _bang_loi()
+    assert thong_ke_lam_sach(truoc, lam_sach(truoc)) == {
+        "gia_tri_thieu": 3,        # dong 3 ("abc"), dong 4 (None), dong 5 (-5)
+        "ban_ghi_trung": 1,        # dong 1 trung dong 0 sau khi bo khoang trang
+        "kieu_sai": 1,             # "abc"
+        "danh_muc_chuan_hoa": 9,   # 8 o sex doi sang SEX_* + 1 o " Viet Nam"
+    }
+
+def test_thong_ke_bang_sach_toan_khong():
+    """ Kiểm tra dict thống kê sau lam sach voi bang_noi_mau """
+    truoc = pd.read_csv(MAU_BANG_NOI, dtype={"isco2": str})
+    assert thong_ke_lam_sach(truoc, lam_sach(truoc)) == {
+        "gia_tri_thieu": 0, "ban_ghi_trung": 0, "kieu_sai": 0, "danh_muc_chuan_hoa": 0,
+    }
+
+def test_thong_ke_sau_khong_khop_truoc():
+    truoc = _bang_loi()
+    with pytest.raises(LoiDuLieu, match="khong phai ket qua"):
+        thong_ke_lam_sach(truoc, truoc.head(2))
