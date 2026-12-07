@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from phoi_nhiem_ai.lop_co_so import NguonDuLieu, BangRongError, LoiDuLieu, ThieuCotError
-from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem, nap_du_lieu
+from phoi_nhiem_ai.nap import NguonILOSTAT, NguonDiemPhoiNhiem, NguonWorldBank, nap_du_lieu
 
 MAU_ILOSTAT = "tests/du_lieu_mau/ilostat_mau.csv"
 MAU_DIEM = "tests/du_lieu_mau/diem_mau.xlsx"
@@ -70,6 +70,47 @@ def test_nap_diem_tep_hong(tmp_path):
 
     with pytest.raises(LoiDuLieu, match="hong.xlsx"):
         NguonDiemPhoiNhiem(tep_hong).nap()
+
+#========================TEST WORLD BANK=========================
+def test_nap_world_bank():
+    """Kiểm tra nạp dữ liệu World Bank từ tệp JSON."""
+    tep = "tests/du_lieu_mau/world_bank_mau.json"
+    ket_qua = nap_du_lieu(tep)
+    
+    assert set(ket_qua.columns) == {
+        "ref_area",
+        "name",
+        "ma_vung",
+        "ma_thu_nhap",
+        }
+    assert len(ket_qua) == 2
+    assert set(ket_qua["ref_area"]) == {"ID1", "ID2"}
+    assert set(ket_qua["name"]) == {"Country 1", "Country 2"}
+    assert set(ket_qua["ma_vung"]) == {"R1", "R2"}
+    assert set(ket_qua["ma_thu_nhap"]) == {"IL1", "IL2"}
+
+def test_nap_world_bank_tep_hong(tmp_path):
+    """Kiểm tra xử lý khi tệp đầu vào không phải JSON hợp lệ."""
+    tep_hong = tmp_path / "hong.json"
+    tep_hong.write_text("day la tep hong", encoding="utf-8")
+
+    with pytest.raises(LoiDuLieu, match="hong.json"):
+        NguonWorldBank(tep_hong).nap()
+
+def test_nap_world_bank_tep_rong(tmp_path):
+    """Kiểm tra xử lý khi tệp đầu vào JSON rỗng."""
+    tep_rong = tmp_path / "rong.json"
+    tep_rong.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(BangRongError, match="rong.json"):
+        NguonWorldBank(tep_rong).nap()
+
+def test_nap_world_bank_tep_khong_ton_tai(tmp_path):
+    """Kiểm tra xử lý khi tệp đầu vào JSON không tồn tại."""
+    tep_khong_ton_tai = tmp_path / "khong_ton_tai.json"
+
+    with pytest.raises(LoiDuLieu, match="khong_ton_tai.json"):
+        NguonWorldBank(tep_khong_ton_tai).nap()
 
 #=======================TEST NAP_DU_LIEU==========================
 def test_nap_du_lieu_tep_rong(tmp_path):

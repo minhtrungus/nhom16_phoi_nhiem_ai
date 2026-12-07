@@ -4,8 +4,10 @@ from pathlib import Path
 
 import yaml
 
+
 class LoiCauHinh(Exception):
     """Lỗi cấu hình dự án."""
+
 
 class CauHinhDuAn:
     """Cấu hình dùng chung của dự án."""
