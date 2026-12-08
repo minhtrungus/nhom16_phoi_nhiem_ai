@@ -93,3 +93,31 @@ Cụm cuối cùng quyết định việc code chạy mượt mà trên toàn b�
   * `digit_level` $\rightarrow$ `'2'`
   * `occ_code` $\rightarrow$ `'Total'` (nhờ dùng `\w+` thay vì `\d+`)
   * Cụm `(?: - ...)?` xuất hiện 0 lần (hợp lệ nhờ dấu `?`) $\rightarrow$ `occ_name` nhận giá trị `NaN`
+
+
+---
+
+# Cột sex.label
+
+`sex.label` là cột phân tổ theo **Giới tính** (*Sex*) trong ILOSTAT. Số dòng của `Total`, `Male` và `Female` gần bằng nhau vì bảng dùng cấu trúc **dài (long format)**: mỗi tổ hợp `[Quốc gia + Năm + Nghề nghiệp]` được tách thành các dòng riêng cho từng lát cắt giới tính.
+
+---
+
+## 1. Ý nghĩa từng giá trị và lý do chênh lệch số dòng
+
+* **`Total` (52.358 dòng):** Dòng tổng hợp chung của tất cả giới tính cho từng lát cắt dữ liệu (đây là số bản ghi, không phải số lao động).
+* **`Male` (52.356 dòng) & `Female` (52.274 dòng):** Gần bằng `Total` do đa số quốc gia báo cáo tách biệt nam và nữ. `Female` ít hơn `Male` 82 dòng và ít hơn `Total` 84 dòng vì:
+  * Một số nghề đặc thù ở các nước nhỏ (thợ mỏ, thủy thủ, lực lượng vũ trang) không ghi nhận lao động nữ hoặc bị ẩn số liệu do cỡ mẫu quá nhỏ không đạt độ tin cậy thống kê.
+  * Một vài kỳ báo cáo chỉ công bố số tổng (`Total`) mà không tách giới tính.
+* **`Other` (35 dòng):** Chỉ xuất hiện ở một số ít quốc gia (như Canada, New Zealand, một vài nước châu Âu gần đây) có thu thập phân nhóm giới tính thứ ba / phi nhị nguyên giới trong Điều tra Lực lượng Lao động (LFS).
+
+---
+
+## 2. Nguyên tắc lọc dữ liệu để tránh nhân đôi số liệu
+
+Nếu giữ đồng thời `Total`, `Male` và `Female` khi tính tổng số lao động (`obs_value`), kết quả sẽ bị **nhân đôi** (vì `Total` $\approx$ `Male` + `Female`). Cần chọn lát cắt phù hợp ngay từ đầu:
+
+| Mục tiêu phân tích | Giá trị `sex.label` cần giữ | Lý do |
+| :--- | :--- | :--- |
+| Tính tổng quy mô lao động theo nghề / quốc gia | Chỉ giữ `Total` | Dùng số tổng chính thức của ILOSTAT, tránh thiếu hụt ở 84 ô bị khuyết dữ liệu giới tính. |
+| So sánh mức độ phơi nhiễm AI giữa Nam và Nữ | Chỉ giữ `Male` và `Female` | Khớp với cách phân tích tách giới tính trong báo cáo ILO Working Paper 140 (bỏ qua `Other` vì mẫu quá thưa). |

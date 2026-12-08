@@ -4,7 +4,7 @@ import sys
 import pandas as pd
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parent))
-from phoi_nhiem_ai.lop_co_so import CauHinhDuAn
+from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
 
 
 
