@@ -93,7 +93,7 @@ class BoLamSach:
         """Bo khoang trang thua o cot danh muc; doi nhan gioi sang SEX_T/SEX_M/SEX_F"""
         for cot in self._cfg["cot_danh_muc"]:
             df[cot] = (
-                df[cot].astype("string").str.strip().str.replace(r"s+", " ", regex=True)
+                df[cot].astype("string").str.strip().str.replace(r"\s+", " ", regex=True)
             )
         gioi = df["sex"].str.upper()
         df["sex"] = gioi.map(self._cfg["anh_xa_gioi"]).fillna(gioi)
@@ -134,8 +134,10 @@ class BoLamSach:
         )
         b3 = self._bo_trung(b2)
         b4 = self._xu_ly_thieu(b3)
-        if len(b4) != len(sau):
-            raise LoiDuLieu("'sau' khong phai ket qua cua 'truoc'")
+        if not b4.reset_index(drop=True).equals(
+            sau.reset_index(drop=True)
+        ):
+            raise LoiDuLieu("'sau' khong phai ket qua lam sach cua 'truoc'")
         return {
             "gia_tri_thieu": len(b3) - len(b4),
             "ban_ghi_trung": len(b2) - len(b3),
