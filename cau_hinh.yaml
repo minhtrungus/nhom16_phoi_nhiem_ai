@@ -22,7 +22,12 @@ lam_sach:
   cot_bat_buoc:
     ilostat: [ref_area.label, source.label, sex.label, classif1.label, time, obs_value]
     diem_phoi_nhiem: [ISCO_08, mean_score_2025]
+    bang_noi: [ref_area, source, sex, isco2, time, obs_value, diem_phoi_nhiem_isco2, ma_vung, ma_thu_nhap]
     world_bank: [id, name, region.id, incomeLevel.id]
+  cot_so: [obs_value, time, diem_phoi_nhiem_isco2]
+  cot_danh_muc: [ref_area, source, sex, isco2, ma_vung, ma_thu_nhap]
+  anh_xa_gioi: {TOTAL: SEX_T, MALE: SEX_M, FEMALE: SEX_F, OTHER: SEX_O}
+  bo_dong_neu_thieu: [ref_area, sex, isco2, time, obs_value]
 
 phan_tich:
   nam_dau: 2022

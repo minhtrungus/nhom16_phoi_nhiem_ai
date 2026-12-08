@@ -69,7 +69,7 @@ class NguonILOSTAT(NguonDuLieu):
             khong co
         Tra ve:
             DataFrame 6 cột ref_area, source, sex, isco2, time, obs_value
-
+        
         Ngoai le:
             LoiDuLieu: khi khong thay tep.
             BangRongError: khi tep rong hoac khong con dong nao sau khi loc.
@@ -189,7 +189,7 @@ class NguonDiemPhoiNhiem(NguonDuLieu):
 
 class NguonWorldBank(NguonDuLieu):
     """Nguồn thông tin quốc gia World Bank."""
-
+    
     def nap(self) -> pd.DataFrame:
         """Đọc JSON thông tin quốc gia và trả bảng 4 cột ref_area, name, ma_vung, ma_thu_nhap
         Tham so:
@@ -258,20 +258,20 @@ CAC_LOP_NGUON = {
 
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     """Nạp dữ liệu từ tệp.
-
+    
     Tham số:
         duong_dan: Đường dẫn đến tệp.
-
+        
     Trả về:
         DataFrame chứa dữ liệu đã được nạp.
-
+        
     Ngoại lệ:
         LoiDuLieu: Khi đuôi tệp không được hỗ trợ.
     """
     duong_dan = Path(duong_dan)
-
+    
     lop = CAC_LOP_NGUON.get(duong_dan.suffix.lower())
-
+    
     if lop is None:
         raise LoiDuLieu(f"Khong ho tro duoi tep: {duong_dan.as_posix()!r}")
 
