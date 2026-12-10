@@ -73,8 +73,6 @@ class Nghe:
         return hash((type(self), self.ma_nghe, self.ten, self.nhom_phoi_nhiem))
 
 
-class CacNghe:
-    """Dict chứa các nghề"""
 
 
 class PhanTichPhoiNhiem:
@@ -82,9 +80,28 @@ class PhanTichPhoiNhiem:
     def __init__(self, df: pd.DataFrame,
                  cau_hinh: CauHinhDuAn | None = None) -> None:
         ''''''
+        self.df = df
+        self.cau_hinh = cau_hinh
+
     @staticmethod
-    def diem_co_trong_so(viec_lam: pd.Series, diem: pd.Series) -> float:
-        ''''''
+    def diem_co_trong_so(so_viec_lam: pd.Series, diem: pd.Series) -> float:
+        """Tinh diem phoi nhiem AI co trong so theo so viec lam.
+        
+            Tham so:
+                so_viec_lam: chuoi so lieu (Series) chua so luong viec lam.
+                diem: chuoi so lieu (Series) chua diem phoi nhiem AI tuong ung.
+        
+            Tra ve:
+                Gia tri diem trung binh co trong so (float), tra ve NaN neu tong viec lam <= 0.
+        
+            Ngoai le:
+                ValueError: khi index cua hai Series dau vao khong khop nhau.
+            """
+        if not so_viec_lam.index.equals(diem.index):
+            raise ValueError("index cua so_viec_lam khong giong cua diem")
+        tong_viec_lam = so_viec_lam.sum()
+        ket_qua = (so_viec_lam * diem).sum() / tong_viec_lam if tong_viec_lam > 0 else float("nan")
+        return ket_qua
 
 
 
