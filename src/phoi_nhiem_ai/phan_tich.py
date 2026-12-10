@@ -103,6 +103,32 @@ class PhanTichPhoiNhiem:
         ket_qua = (so_viec_lam * diem).sum() / tong_viec_lam if tong_viec_lam > 0 else float("nan")
         return ket_qua
 
+    def chon_nguon_dai_dien(self) -> pd.DataFrame:
+        '''
+        Chon mot nguon (source) dai dien cho moi cap nuoc - nam de tranh dem lap.
+        Uu tien nguon co tong so viec lam lon nhat trong nam vi phan anh
+        pham vi bao phu nen kinh te day du nhat (bao gom ca khu vuc phi chinh thuc).
+
+            Tham so:
+
+            Tra ve:
+                DataFrame da loc bo cac nguon khong duoc chon
+            
+            Ngoai le:
+        '''
+        if "SEX_T" in self.df['sex'].values:
+            df_tinh_tong = self.df[self.df['sex'] == "SEX_T"]
+        tong_theo_nguon = df_tinh_tong.groupby(
+            ["ref_area", "time", "source"], as_index=False
+        )["obs_value"].sum()
+
+        nguon_dai_dien = (
+            tong_theo_nguon.sort_values("obs_value", ascending=False)
+            .drop_duplicates(subset=["ref_area", "time"], keep="first")
+            [["ref_area", "time", "source"]]
+        )
+
+        return self.df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
