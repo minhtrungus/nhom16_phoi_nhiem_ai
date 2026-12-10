@@ -210,11 +210,14 @@ class NguonWorldBank(NguonDuLieu):
         self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["world_bank"])
 
         ref_area = df["id"].str.strip().str.upper()
+        name = df["name"].str.strip()
         ma_vung = df["region.id"].str.strip().str.upper()
         ma_thu_nhap = df["incomeLevel.id"].str.strip().str.upper()
         df["ref_area"] = ref_area
+        df["name"] = name
         df["ma_vung"] = ma_vung
         df["ma_thu_nhap"] = ma_thu_nhap
+
         return df[["ref_area", "name", "ma_vung", "ma_thu_nhap"]]
 
     def _doc_json(self) -> pd.DataFrame:
@@ -247,7 +250,6 @@ class NguonWorldBank(NguonDuLieu):
             raise LoiDuLieu(
                 f"Khong doc duoc tep: {self.duong_dan.as_posix()!r}"
             ) from loi
-
 
 CAC_LOP_NGUON = {
     ".csv": NguonILOSTAT,
