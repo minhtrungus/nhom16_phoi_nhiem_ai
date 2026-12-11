@@ -122,8 +122,8 @@ class PhanTichPhoiNhiem:
             
             Ngoai le:
         '''
-        if "SEX_T" in self.df['sex'].values:
-            df_tinh_tong = self.df[self.df['sex'] == "SEX_T"]
+        if "Total" in self.df['sex'].values:
+            df_tinh_tong = self.df[self.df['sex'] == "Total"]
         tong_theo_nguon = df_tinh_tong.groupby(
             ["ref_area", "time", "source"], as_index=False
         )["obs_value"].sum()
@@ -137,23 +137,33 @@ class PhanTichPhoiNhiem:
         return self.df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
 
 
-    def tap_can_bang(self) -> pd.DataFrame:
-        """Loc tap du lieu can bang chi giu cac nuoc co du so lieu o ca nam dau va nam cuoi.
-    
-        Tham so:
-    
-        Tra ve:
-            DataFrame moi chi gom cac quoc gia co mat o ca hai moc nam.
-        """
+    def lay_nam_dau_cuoi(self):
+        '''Lay nam dau va nam cuoi tu yaml
+        Neu yaml khong co thi lay tu chinh dataframe
+        
+        Tra ve: nam_dau, nam_cuoi voi kieu la int
+        Ngoai le: df empty thi raise ValueError'''
         if self.df.empty:
-            return self.df.copy()
-
+            raise ValueError("df bi rong")
         if self.cau_hinh is not None:
             nam_dau = self.cau_hinh.du_lieu["phan_tich"]["nam_dau"]
             nam_cuoi = self.cau_hinh.du_lieu["phan_tich"]["nam_cuoi"]
         else:
             nam_dau = int(self.df["time"].min())
             nam_cuoi = int(self.df["time"].max())
+        return nam_dau, nam_cuoi
+
+
+    def tap_can_bang(self) -> pd.DataFrame:
+        """Loc tap du lieu can bang chi giu cac nuoc co du so lieu o ca nam dau va nam cuoi.
+        
+        Tra ve:
+            DataFrame moi chi gom cac quoc gia co mat o ca hai moc nam.
+        """
+        try:
+            nam_dau, nam_cuoi = self.lay_nam_dau_cuoi()
+        except ValueError:
+            return self.df.copy()
 
         # tim ma nuoc xuat hien o tung 2 moc nam
         nuoc_nam_dau = set(self.df.loc[self.df["time"] == nam_dau, "ref_area"].dropna())
@@ -164,6 +174,7 @@ class PhanTichPhoiNhiem:
         # loc ra ket qua
         dieu_kien = self.df["ref_area"].isin(nuoc_hop_le) & self.df["time"].between(nam_dau, nam_cuoi)
         return self.df[dieu_kien].copy()
+
 
 
 
