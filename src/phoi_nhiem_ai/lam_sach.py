@@ -48,19 +48,23 @@ class BoNoiDuLieu:
             validate="many_to_one",
         )
 
-        # Chuẩn hóa tên quốc gia 2 bảng
         ket_qua["ref_area"] = ket_qua["ref_area"].astype("string").str.strip()
-        wb = df_world_bank[["name", "ma_vung", "ma_thu_nhap"]].copy()
+
+        wb = df_world_bank[["ref_area", "name", "ma_vung", "ma_thu_nhap"]].copy()
+
+        wb = wb.rename(columns={"ref_area": "ma_quoc_gia"})
         wb["name"] = wb["name"].astype("string").str.strip()
 
-        # Nối thông tin quốc gia theo tên (ILOSTAT.ref_area = tên, WB.name = tên)
+        # Nối ILOSTAT với World Bank theo tên quốc gia
         ket_qua = ket_qua.merge(
             wb,
             left_on="ref_area",
             right_on="name",
             how="left",
             validate="many_to_one",
-        ).drop(columns=["name"])
+        )
+
+        ket_qua = (ket_qua.drop(columns=["ref_area", "name"]).rename(columns={"ma_quoc_gia": "ref_area"}))
 
         return ket_qua[
             [
