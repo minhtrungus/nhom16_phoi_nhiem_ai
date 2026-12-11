@@ -53,7 +53,7 @@ def _tao_nguon(tmp_path, ten="Viet Nam"):
                 {"page": 1, "pages": 1, "per_page": "1", "total": 1},
                 [
                     {
-                        "id": "VN",
+                        "id": "VNM",
                         "name": ten,
                         "region": {"id": "EAP"},
                         "incomeLevel": {"id": "LM"},
