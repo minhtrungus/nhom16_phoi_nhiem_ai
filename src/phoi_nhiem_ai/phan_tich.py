@@ -80,7 +80,9 @@ class PhanTichPhoiNhiem:
     """Tính các chỉ số phơi nhiễm."""
     def __init__(self, df: pd.DataFrame,
                  cau_hinh: CauHinhDuAn | None = None) -> None:
-        ''''''
+        '''Ngoai le: df rong raise ValueError'''
+        if df.empty:
+            raise ValueError("df phai la du lieu da merge va khong duoc rong.")
         self.df = df
         self.cau_hinh = cau_hinh
 
@@ -109,7 +111,8 @@ class PhanTichPhoiNhiem:
         return float(np.average(diem_sach, weights=viec_lam_sach))
 
 
-    def chon_nguon_dai_dien(self) -> pd.DataFrame:
+    @staticmethod
+    def chon_nguon_dai_dien(df: pd.DataFrame) -> pd.DataFrame:
         '''
         Chon mot nguon (source) dai dien cho moi cap nuoc - nam de tranh dem lap.
         Uu tien nguon co tong so viec lam lon nhat trong nam vi phan anh
@@ -119,11 +122,9 @@ class PhanTichPhoiNhiem:
 
             Tra ve:
                 DataFrame da loc bo cac nguon khong duoc chon
-            
-            Ngoai le:
         '''
-        if "Total" in self.df['sex'].values:
-            df_tinh_tong = self.df[self.df['sex'] == "Total"]
+        if "SEX_T" in df['sex'].values:
+            df_tinh_tong = df[df['sex'] == "SEX_T"]
         tong_theo_nguon = df_tinh_tong.groupby(
             ["ref_area", "time", "source"], as_index=False
         )["obs_value"].sum()
@@ -134,48 +135,137 @@ class PhanTichPhoiNhiem:
             [["ref_area", "time", "source"]]
         )
 
-        return self.df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
+        return df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
 
 
-    def lay_nam_dau_cuoi(self):
+    @staticmethod
+    def lay_nam_dau_cuoi(df: pd.DataFrame, cau_hinh: CauHinhDuAn = None):
         '''Lay nam dau va nam cuoi tu yaml
         Neu yaml khong co thi lay tu chinh dataframe
         
-        Tra ve: nam_dau, nam_cuoi voi kieu la int
-        Ngoai le: df empty thi raise ValueError'''
-        if self.df.empty:
+            Tham so: df la dataframe chua du lieu gop, cau_hinh la cho de lay du lieu tu yaml
+
+            Tra ve: nam_dau, nam_cuoi voi kieu la int
+            
+            Ngoai le: df empty thi raise ValueError'''
+        if df.empty:
             raise ValueError("df bi rong")
-        if self.cau_hinh is not None:
-            nam_dau = self.cau_hinh.du_lieu["phan_tich"]["nam_dau"]
-            nam_cuoi = self.cau_hinh.du_lieu["phan_tich"]["nam_cuoi"]
+        if cau_hinh is not None:
+            nam_dau = cau_hinh.du_lieu["phan_tich"]["nam_dau"]
+            nam_cuoi = cau_hinh.du_lieu["phan_tich"]["nam_cuoi"]
         else:
-            nam_dau = int(self.df["time"].min())
-            nam_cuoi = int(self.df["time"].max())
+            nam_dau = int(df["time"].min())
+            nam_cuoi = int(df["time"].max())
         return nam_dau, nam_cuoi
 
 
-    def tap_can_bang(self) -> pd.DataFrame:
+    @staticmethod
+    def tap_can_bang(df: pd.DataFrame, cau_hinh: CauHinhDuAn = None) -> pd.DataFrame:
         """Loc tap du lieu can bang chi giu cac nuoc co du so lieu o ca nam dau va nam cuoi.
         
         Tra ve:
             DataFrame moi chi gom cac quoc gia co mat o ca hai moc nam.
         """
         try:
-            nam_dau, nam_cuoi = self.lay_nam_dau_cuoi()
+            nam_dau, nam_cuoi = PhanTichPhoiNhiem.lay_nam_dau_cuoi(df, cau_hinh)
         except ValueError:
-            return self.df.copy()
+            return df.copy()
 
         # tim ma nuoc xuat hien o tung 2 moc nam
-        nuoc_nam_dau = set(self.df.loc[self.df["time"] == nam_dau, "ref_area"].dropna())
-        nuoc_nam_cuoi = set(self.df.loc[self.df["time"] == nam_cuoi, "ref_area"].dropna())
+        nuoc_nam_dau = set(df.loc[df["time"] == nam_dau, "ref_area"].dropna())
+        nuoc_nam_cuoi = set(df.loc[df["time"] == nam_cuoi, "ref_area"].dropna())
         # giao 2 tap hop
         nuoc_hop_le = nuoc_nam_dau & nuoc_nam_cuoi
 
         # loc ra ket qua
-        dieu_kien = self.df["ref_area"].isin(nuoc_hop_le) & self.df["time"].between(nam_dau, nam_cuoi)
-        return self.df[dieu_kien].copy()
+        dieu_kien = df["ref_area"].isin(nuoc_hop_le) & df["time"].between(nam_dau, nam_cuoi)
+        return df[dieu_kien].copy()
 
 
+    @staticmethod
+    def tinh_diem_theo_nhom(df: pd.DataFrame, cot_nhom: list[str]) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI co trong so theo danh sach cot phan nhom bat ky.
+        
+            Tham so:
+                df: Bang du lieu da co 'obs_value' va 'diem_phoi_nhiem_isco2'.
+                cot_nhom: Danh sach ten cot dung de gom nhom (vd: ['ref_area', 'time']).
+        
+            Tra ve:
+                DataFrame gom cac cot trong `cot_nhom` kem cot 'diem'.
+            """
+        return (
+            df.groupby(cot_nhom, as_index=False, dropna=False)[
+                ["obs_value", "diem_phoi_nhiem_isco2"]
+            ]
+            .apply(
+                lambda nhom: pd.Series({
+                    "diem": PhanTichPhoiNhiem.diem_co_trong_so(
+                        nhom["obs_value"], nhom["diem_phoi_nhiem_isco2"]
+                    )
+                })
+            )
+        )
+
+
+    @staticmethod
+    def tinh_thay_doi_hai_nam(
+        df_diem: pd.DataFrame, cot_dinh_danh: list[str],
+        nam_dau: int, nam_cuoi: int
+    ) -> pd.DataFrame:
+        """Xoay bang diem tu dang dai sang dang rong theo 2 moc nam va tinh hieu.
+        
+            Tham so:
+                df_diem: Bang ket qua tu `tinh_diem_theo_nhom` (phai co cot 'time' va 'diem').
+                cot_dinh_danh: Danh sach cot giu lam hang (vd: ['ref_area', 'ma_vung', 'ma_thu_nhap']).
+                nam_dau: Moc nam bat dau.
+                nam_cuoi: Moc nam ket thuc.
+        
+            Tra ve:
+                DataFrame dang rong voi diem hai moc nam va cot 'thay_doi' = cuoi - dau.
+            """
+        col_dau = f"diem_{nam_dau}"
+        col_cuoi = f"diem_{nam_cuoi}"
+        cot_ket_qua = [*cot_dinh_danh, col_dau, col_cuoi, "thay_doi"]
+
+        bang_rong = df_diem.pivot(
+            index=cot_dinh_danh,
+            columns="time",
+            values="diem"
+        ).reset_index()
+        bang_rong.columns.name = None
+
+        if nam_dau not in bang_rong.columns or nam_cuoi not in bang_rong.columns:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_rong = bang_rong.rename(columns={nam_dau: col_dau, nam_cuoi: col_cuoi})
+        bang_rong = bang_rong.dropna(subset=[col_dau, col_cuoi]).copy()
+        bang_rong["thay_doi"] = bang_rong[col_cuoi] - bang_rong[col_dau]
+
+        return bang_rong[cot_ket_qua].reset_index(drop=True)
+
+
+    def thay_doi_theo_nuoc(self) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI hai moc nam va muc thay doi theo tung quoc gia.
+        Co goi cac ham: lay_nam_dau_cuoi, chon_nguon_dai_dien, tap_can_bang, tinh_diem_theo_nhom, tinh_thay_doi_hai_nam
+        """
+        df_loc_nguon = self.chon_nguon_dai_dien(self.df)
+        nam_dau, nam_cuoi = self.lay_nam_dau_cuoi(df_loc_nguon, self.cau_hinh)
+        df_can_bang = self.tap_can_bang(df_loc_nguon, self.cau_hinh)
+
+        cot_dinh_danh = ["ref_area", "ma_vung", "ma_thu_nhap"]
+        cot_ket_qua = [*cot_dinh_danh, f"diem_{nam_dau}", f"diem_{nam_cuoi}", "thay_doi"]
+
+        dieu_kien = df_can_bang["time"].isin([nam_dau, nam_cuoi]) & (
+            df_can_bang["sex"].isin(["SEX_T"])
+        )
+        df_loc = df_can_bang[dieu_kien]
+        if df_loc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        diem_theo_nam = self.tinh_diem_theo_nhom(df_loc, [*cot_dinh_danh, "time"])
+        return self.tinh_thay_doi_hai_nam(
+            diem_theo_nam, cot_dinh_danh, nam_dau, nam_cuoi
+        )
 
 
 

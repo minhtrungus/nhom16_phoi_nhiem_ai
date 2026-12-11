@@ -58,3 +58,69 @@ Do phạm vi bao phủ khác nhau, cùng một nghề `isco2` ở hai `source` k
 * **Logic lọc 2 bước:**
   1. Lấy tập hợp mã nước (`ref_area`) xuất hiện ở `nam_dau` và tập hợp mã nước xuất hiện ở `nam_cuoi`.
   2. Lấy phần giao (`&`) của hai tập hợp trên để ra danh sách quốc gia có đủ cả 2 mốc năm, sau đó lọc `df` theo danh sách này.
+
+
+  ---
+
+# thay_doi_theo_nuoc
+
+Hàm dùng để đo lường **mức độ biến động phơi nhiễm AI của từng quốc gia** giữa năm đầu (`nam_dau`) và năm cuối (`nam_cuoi`) trên tập dữ liệu cân bằng.
+
+## 1. Các yêu cầu xử lý cốt lõi
+
+1. **Chỉ lọc lấy các dòng `SEX_T` (Tổng hợp cả hai giới):**
+   * Trong dữ liệu ILOSTAT, `SEX_T` đã bao gồm cả `SEX_M` (nam) và `SEX_F` (nữ). Nếu không lọc trước, phép tính trọng số sẽ cộng dồn cả 3 nhãn này, làm phình quy mô việc làm và gây sai lệch trọng số.
+2. **Tính điểm phơi nhiễm có trọng số cho từng nước tại hai mốc năm:**
+   * Gom nhóm theo từng cặp `(ref_area, time)` tại hai mốc năm đầu và cuối, áp dụng công thức `diem_co_trong_so` để gộp toàn bộ các mã nghề `isco2` thành một điểm duy nhất cho mỗi nước trong năm đó.
+   * **Ý nghĩa:** Vì bảng điểm nghề `isco2` cố định qua các năm, biến động điểm của một quốc gia phản ánh **sự dịch chuyển cơ cấu nghề nghiệp** (tỷ trọng việc làm đang tăng lên ở các ngành dễ bị AI tác động hay các ngành ít chịu tác động hơn).
+3. **Lấy hiệu giữa năm cuối và năm đầu:**
+   * Tính theo chiều thời gian:
+     $$\text{thay\_doi} = \text{diem}_{\text{nam\_cuoi}} - \text{diem}_{\text{nam\_dau}}$$
+   * **Hiệu dương ($> 0$):** Lực lượng lao động dịch chuyển sang các nghề có mức phơi nhiễm AI cao hơn.
+   * **Hiệu âm ($< 0$):** Mức độ phơi nhiễm AI chung giảm xuống.
+
+
+
+## 2. Cấu trúc bảng kết quả đầu ra
+
+Chuyển từ bảng chi tiết theo nghề (*long format*) sang bảng tổng hợp theo quốc gia (*wide format*), giữ kèm phân loại vùng và nhóm thu nhập của World Bank:
+
+| `ref_area` | `ma_vung` | `ma_thu_nhap` | `diem_2022` | `diem_2025` | `thay_doi` | Ý nghĩa đọc nhanh |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `VNM` | `EAS` | `LMC` | `0.240` | `0.265` | `+0.025` | Mức phơi nhiễm AI tăng 0.025 điểm |
+| `USA` | `NAC` | `HIC` | `0.380` | `0.372` | `-0.008` | Mức phơi nhiễm AI giảm nhẹ 0.008 điểm |
+
+
+--- 
+## Xóa
+Bước 1 — Xác định hai mốc năm và lọc lát cắt dữ liệu:
+
+Kiểm tra xem người dùng có truyền đối tượng cấu hình vào hay không để lấy hai giá trị năm đầu và năm cuối; nếu không truyền thì tự lấy giá trị nhỏ nhất và lớn nhất từ cột năm của dữ liệu.
+
+Gọi lại hàm lọc tập cân bằng đã viết ở bước trước để đảm bảo chỉ làm việc với các nước có mặt ở cả hai mốc năm.
+
+Lọc tiếp bảng dữ liệu theo hai điều kiện đồng thời: cột giới tính chỉ bằng nhãn tổng hợp (SEX_T), và cột năm chỉ nằm trong danh sách gồm đúng hai mốc năm đầu – cuối (loại bỏ các năm ở giữa nếu có).
+
+Bước 2 — Tính điểm phơi nhiễm cho từng quốc gia theo từng năm:
+
+Gom nhóm bảng dữ liệu đã lọc theo bộ 4 cột định danh của quốc gia và thời gian: mã nước, mã vùng, nhóm thu nhập, và năm (vì mã vùng và nhóm thu nhập gắn cố định với từng nước nên đưa luôn vào khóa gom nhóm sẽ giữ lại được hai cột này mà không làm tách nhỏ nhóm).
+
+Với mỗi nhóm con vừa gom, trích xuất hai chuỗi số liệu là số việc làm và điểm phơi nhiễm nghề rồi truyền vào hàm tính điểm có trọng số bạn đã viết từ trước.
+
+Kết quả thu được là một bảng dạng dài, trong đó mỗi dòng đại diện cho một quốc gia tại một năm kèm theo điểm phơi nhiễm tổng hợp của năm đó.
+
+Bước 3 — Xoay bảng từ dạng dài sang dạng rộng (pivot):
+
+Thực hiện thao tác xoay bảng để đưa các giá trị ở cột năm lên làm tên cột mới: giữ bộ 3 cột thông tin quốc gia (mã nước, mã vùng, nhóm thu nhập) làm chỉ số dòng, cột năm làm tiêu đề cột, và cột điểm vừa tính làm giá trị bên trong các ô.
+
+Đưa chỉ số dòng trở lại thành các cột bình thường, đồng thời đổi tên hai cột năm (ví dụ từ số năm sang dạng tên có tiền tố điểm kèm năm) để dễ đọc và tránh nhầm lẫn tên cột là số nguyên.
+
+Bước 4 — Xử lý trường hợp thiếu và tính cột chênh lệch:
+
+Loại bỏ các dòng quốc gia nếu một trong hai cột điểm năm đầu hoặc năm cuối bị rỗng (có thể xảy ra nếu một nước tuy có tên trong dữ liệu nhưng toàn bộ số việc làm ở năm đó bằng 0 nên điểm trả về bị khuyết).
+
+Tạo cột biến động mới bằng phép trừ trực tiếp giữa cột điểm năm cuối và cột điểm năm đầu.
+
+Bước 5 — Sắp xếp thứ tự cột và hoàn thiện:
+
+Sắp xếp lại thứ tự các cột đầu ra cho mạch lạc (thông tin định danh quốc gia đứng trước, tiếp đến là điểm năm đầu, điểm năm cuối, và cột chênh lệch ở cuối cùng) rồi trả về bảng kết quả mới.
