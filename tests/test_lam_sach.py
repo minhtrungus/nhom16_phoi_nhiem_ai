@@ -82,7 +82,7 @@ def test_noi_binh_thuong(tmp_path):
         "ma_vung",
         "ma_thu_nhap",
     ]
-    assert set(df["ref_area"]) == {"Viet Nam"}
+    assert set(df["ref_area"]) == {"VNM"}
     assert set(df["isco2"]) == {"25", "61"}
     assert len(df) == 2
     assert df["ma_vung"].notna().all()
@@ -97,7 +97,7 @@ def test_noi_khong_khop_ten(tmp_path):
     p.write_text(json.dumps(dl), encoding="utf-8")
 
     df = BoNoiDuLieu(ilostat, diem, wb).noi()
-    assert set(df["ref_area"]) == {"Viet Nam"}
+    assert df["ref_area"].isna().all()
     assert df["ma_vung"].isna().all()
 
 
