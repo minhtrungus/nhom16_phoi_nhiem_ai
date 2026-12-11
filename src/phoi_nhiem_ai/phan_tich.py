@@ -2,6 +2,7 @@
 
 import sys
 import pandas as pd
+import numpy as np
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parent))
 from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
@@ -99,9 +100,14 @@ class PhanTichPhoiNhiem:
             """
         if not so_viec_lam.index.equals(diem.index):
             raise ValueError("index cua so_viec_lam khong giong cua diem")
-        tong_viec_lam = so_viec_lam.sum()
-        ket_qua = (so_viec_lam * diem).sum() / tong_viec_lam if tong_viec_lam > 0 else float("nan")
-        return ket_qua
+        hop_le = so_viec_lam.notna() & diem.notna()
+        viec_lam_sach = so_viec_lam[hop_le]
+        diem_sach = diem[hop_le]
+    
+        if viec_lam_sach.empty or viec_lam_sach.sum() <= 0:
+            return float("nan")
+        return float(np.average(diem_sach, weights=viec_lam_sach))
+
 
     def chon_nguon_dai_dien(self) -> pd.DataFrame:
         '''
@@ -129,6 +135,38 @@ class PhanTichPhoiNhiem:
         )
 
         return self.df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
+
+
+    def tap_can_bang(self) -> pd.DataFrame:
+        """Loc tap du lieu can bang chi giu cac nuoc co du so lieu o ca nam dau va nam cuoi.
+    
+        Tham so:
+    
+        Tra ve:
+            DataFrame moi chi gom cac quoc gia co mat o ca hai moc nam.
+        """
+        if self.df.empty:
+            return self.df.copy()
+
+        if self.cau_hinh is not None:
+            nam_dau = self.cau_hinh.du_lieu["phan_tich"]["nam_dau"]
+            nam_cuoi = self.cau_hinh.du_lieu["phan_tich"]["nam_cuoi"]
+        else:
+            nam_dau = int(self.df["time"].min())
+            nam_cuoi = int(self.df["time"].max())
+
+        # tim ma nuoc xuat hien o tung 2 moc nam
+        nuoc_nam_dau = set(self.df.loc[self.df["time"] == nam_dau, "ref_area"].dropna())
+        nuoc_nam_cuoi = set(self.df.loc[self.df["time"] == nam_cuoi, "ref_area"].dropna())
+        # giao 2 tap hop
+        nuoc_hop_le = nuoc_nam_dau & nuoc_nam_cuoi
+
+        # loc ra ket qua
+        dieu_kien = self.df["ref_area"].isin(nuoc_hop_le) & self.df["time"].between(nam_dau, nam_cuoi)
+        return self.df[dieu_kien].copy()
+
+
+
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:

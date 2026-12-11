@@ -43,35 +43,18 @@ Do phạm vi bao phủ khác nhau, cùng một nghề `isco2` ở hai `source` k
 * **Lọc dữ liệu:** Loại bỏ các dòng thuộc những `source` không được chọn để mỗi tổ hợp `(ref_area, time, sex, isco2)` là duy nhất.
 * **Ghi lý do chọn:** Mô tả rõ quy tắc lựa chọn trong docstring của hàm và phần thuyết minh của dự án.
 
----
-
-## 3. Cài đặt bằng Pandas
 
 **Lưu ý kỹ thuật:** Khi tính tổng việc làm để xếp hạng `source`, cần tính trên cùng một lát cắt giới tính (ưu tiên `SEX_T` nếu có) để tránh nguồn báo cáo tách `SEX_M`/`SEX_F` bị tính tổng gấp đôi so với nguồn chỉ có `SEX_T`.
 
-```python
-import pandas as pd
 
 
-def chon_nguon_dai_dien(df: pd.DataFrame) -> pd.DataFrame:
-    """Chon mot nguon (source) dai dien cho moi cap nuoc - nam de tranh dem lap.
+---
 
-    Ly do chon:
-        Uu tien nguon co tong so viec lam lon nhat trong nam vi phan anh
-        pham vi bao phu nen kinh te day du nhat (bao gom ca khu vuc phi chinh thuc).
-    """
-    df_tinh_tong = df[df["sex"] == "SEX_T"] if "SEX_T" in df["sex"].values else df
+# tap_can_bang
 
-    tong_theo_nguon = (
-        df_tinh_tong.groupby(["ref_area", "time", "source"], as_index=False)["obs_value"]
-        .sum()
-    )
+## Tại sao phải lọc tập cân bằng và logic hoạt động
 
-    nguon_duoc_chon = (
-        tong_theo_nguon.sort_values("obs_value", ascending=False)
-        .drop_duplicates(subset=["ref_area", "time"], keep="first")
-        [["ref_area", "time", "source"]]
-    )
-
-    return df.merge(nguon_duoc_chon, on=["ref_area", "time", "source"], how="inner")
-```
+* **Tránh sai lệch mẫu (*composition bias*):** Trong dữ liệu ILOSTAT, nhiều quốc gia chưa kịp công bố số liệu năm mới nhất (ví dụ năm 2022 có 120 nước báo cáo, nhưng năm 2025 mới có 60 nước). Nếu tính trung bình trên toàn bộ dữ liệu thô, sự thay đổi điểm phơi nhiễm giữa hai năm có thể chỉ do danh sách quốc gia bị hụt đi chứ không phản ánh xu hướng thực tế.
+* **Logic lọc 2 bước:**
+  1. Lấy tập hợp mã nước (`ref_area`) xuất hiện ở `nam_dau` và tập hợp mã nước xuất hiện ở `nam_cuoi`.
+  2. Lấy phần giao (`&`) của hai tập hợp trên để ra danh sách quốc gia có đủ cả 2 mốc năm, sau đó lọc `df` theo danh sách này.
