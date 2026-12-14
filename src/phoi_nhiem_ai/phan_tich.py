@@ -247,6 +247,11 @@ class PhanTichPhoiNhiem:
     def thay_doi_theo_nuoc(self) -> pd.DataFrame:
         """Tinh diem phoi nhiem AI hai moc nam va muc thay doi theo tung quoc gia.
         Co goi cac ham: lay_nam_dau_cuoi, chon_nguon_dai_dien, tap_can_bang, tinh_diem_theo_nhom, tinh_thay_doi_hai_nam
+
+        Tra ve:
+            DataFrame dang rong (wide) gom cac cot ['ref_area', 'ma_vung',
+            'ma_thu_nhap', 'diem_<nam_dau>', 'diem_<nam_cuoi>', 'thay_doi'],
+            trong do 'thay_doi' = diem_<nam_cuoi> - diem_<nam_dau>.
         """
         df_loc_nguon = self.chon_nguon_dai_dien(self.df)
         nam_dau, nam_cuoi = self.lay_nam_dau_cuoi(df_loc_nguon, self.cau_hinh)
@@ -307,7 +312,39 @@ class PhanTichPhoiNhiem:
         return bang_rong[cot_ket_qua].reset_index(drop=True)
 
 
+    def theo_nhom_thu_nhap(self) -> pd.DataFrame:
+        """Tong hop diem phoi nhiem AI va muc thay doi trung binh theo nhom thu nhap.
 
+        Tra ve:
+            DataFrame gom cac cot ['ma_thu_nhap', 'so_nuoc', 'diem_<dau>_tb',
+            'diem_<cuoi>_tb', 'thay_doi_tb'], sap xep giam dan theo 'thay_doi_tb'.
+        """
+        df_nuoc = self.thay_doi_theo_nuoc()
+        col_dau, col_cuoi = df_nuoc.columns[3], df_nuoc.columns[4] # lay tra cot diem nam dau va nam cuoi (vd diem_2022, diem_2025)
+        cot_ket_qua = [
+            "ma_thu_nhap", "so_nuoc",
+            f"{col_dau}_tb", f"{col_cuoi}_tb", "thay_doi_tb",
+        ]
+
+        if df_nuoc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        return (
+            df_nuoc.groupby("ma_thu_nhap", as_index=False)
+            .agg(
+                so_nuoc=("ref_area", "count"),
+                **{
+                    f"{col_dau}_tb": (col_dau, "mean"),
+                    f"{col_cuoi}_tb": (col_cuoi, "mean"),
+                },
+                thay_doi_tb=("thay_doi", "mean"),
+            )
+            .sort_values("thay_doi_tb", ascending=False)
+            .reset_index(drop=True)
+        )
+
+
+    
 
 
 
