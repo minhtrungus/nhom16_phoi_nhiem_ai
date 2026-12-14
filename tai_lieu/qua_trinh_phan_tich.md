@@ -92,35 +92,4 @@ Chuyển từ bảng chi tiết theo nghề (*long format*) sang bảng tổng h
 
 
 --- 
-## Xóa
-Bước 1 — Xác định hai mốc năm và lọc lát cắt dữ liệu:
 
-Kiểm tra xem người dùng có truyền đối tượng cấu hình vào hay không để lấy hai giá trị năm đầu và năm cuối; nếu không truyền thì tự lấy giá trị nhỏ nhất và lớn nhất từ cột năm của dữ liệu.
-
-Gọi lại hàm lọc tập cân bằng đã viết ở bước trước để đảm bảo chỉ làm việc với các nước có mặt ở cả hai mốc năm.
-
-Lọc tiếp bảng dữ liệu theo hai điều kiện đồng thời: cột giới tính chỉ bằng nhãn tổng hợp (SEX_T), và cột năm chỉ nằm trong danh sách gồm đúng hai mốc năm đầu – cuối (loại bỏ các năm ở giữa nếu có).
-
-Bước 2 — Tính điểm phơi nhiễm cho từng quốc gia theo từng năm:
-
-Gom nhóm bảng dữ liệu đã lọc theo bộ 4 cột định danh của quốc gia và thời gian: mã nước, mã vùng, nhóm thu nhập, và năm (vì mã vùng và nhóm thu nhập gắn cố định với từng nước nên đưa luôn vào khóa gom nhóm sẽ giữ lại được hai cột này mà không làm tách nhỏ nhóm).
-
-Với mỗi nhóm con vừa gom, trích xuất hai chuỗi số liệu là số việc làm và điểm phơi nhiễm nghề rồi truyền vào hàm tính điểm có trọng số bạn đã viết từ trước.
-
-Kết quả thu được là một bảng dạng dài, trong đó mỗi dòng đại diện cho một quốc gia tại một năm kèm theo điểm phơi nhiễm tổng hợp của năm đó.
-
-Bước 3 — Xoay bảng từ dạng dài sang dạng rộng (pivot):
-
-Thực hiện thao tác xoay bảng để đưa các giá trị ở cột năm lên làm tên cột mới: giữ bộ 3 cột thông tin quốc gia (mã nước, mã vùng, nhóm thu nhập) làm chỉ số dòng, cột năm làm tiêu đề cột, và cột điểm vừa tính làm giá trị bên trong các ô.
-
-Đưa chỉ số dòng trở lại thành các cột bình thường, đồng thời đổi tên hai cột năm (ví dụ từ số năm sang dạng tên có tiền tố điểm kèm năm) để dễ đọc và tránh nhầm lẫn tên cột là số nguyên.
-
-Bước 4 — Xử lý trường hợp thiếu và tính cột chênh lệch:
-
-Loại bỏ các dòng quốc gia nếu một trong hai cột điểm năm đầu hoặc năm cuối bị rỗng (có thể xảy ra nếu một nước tuy có tên trong dữ liệu nhưng toàn bộ số việc làm ở năm đó bằng 0 nên điểm trả về bị khuyết).
-
-Tạo cột biến động mới bằng phép trừ trực tiếp giữa cột điểm năm cuối và cột điểm năm đầu.
-
-Bước 5 — Sắp xếp thứ tự cột và hoàn thiện:
-
-Sắp xếp lại thứ tự các cột đầu ra cho mạch lạc (thông tin định danh quốc gia đứng trước, tiếp đến là điểm năm đầu, điểm năm cuối, và cột chênh lệch ở cuối cùng) rồi trả về bảng kết quả mới.

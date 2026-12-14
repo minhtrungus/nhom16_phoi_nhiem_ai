@@ -268,6 +268,47 @@ class PhanTichPhoiNhiem:
         )
 
 
+    def chenh_lech_gioi(self) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI theo tung gioi tinh (SEX_F, SEX_M) va chenh lech nu - nam.
+
+        Chi su dung hai nhan SEX_F va SEX_M (loai bo SEX_T de tranh dem lap).
+
+        Tra ve:
+            DataFrame gom cac cot ['ref_area', 'ma_vung', 'ma_thu_nhap', 'time',
+            'diem_SEX_F', 'diem_SEX_M', 'chenh_lech'] voi chenh_lech = diem_SEX_F - diem_SEX_M.
+        """
+        df_loc_nguon = self.chon_nguon_dai_dien(self.df)
+        df_can_bang = self.tap_can_bang(df_loc_nguon, self.cau_hinh)
+
+        cot_dinh_danh = ["ref_area", "ma_vung", "ma_thu_nhap", "time"]
+        cot_ket_qua = [*cot_dinh_danh, "diem_SEX_F", "diem_SEX_M", "chenh_lech"]
+        df_loc = df_can_bang[df_can_bang["sex"].isin(["SEX_F", "SEX_M"])]
+        if df_loc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        diem_theo_gioi = self.tinh_diem_theo_nhom(df_loc, [*cot_dinh_danh, "sex"])
+        bang_rong = diem_theo_gioi.pivot(
+            index=cot_dinh_danh,
+            columns="sex",
+            values="diem",
+        ).reset_index()
+        bang_rong.columns.name = None
+
+        # Phong truong hop du lieu chi co 1 gioi tinh duy nhat sau khi loc
+        if "SEX_F" not in bang_rong.columns or "SEX_M" not in bang_rong.columns:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_rong = bang_rong.rename(
+            columns={"SEX_F": "diem_SEX_F", "SEX_M": "diem_SEX_M"}
+        )
+        bang_rong = bang_rong.dropna(subset=["diem_SEX_F", "diem_SEX_M"]).copy()
+        bang_rong["chenh_lech"] = bang_rong["diem_SEX_F"] - bang_rong["diem_SEX_M"]
+
+        return bang_rong[cot_ket_qua].reset_index(drop=True)
+
+
+
+
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
