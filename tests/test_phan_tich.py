@@ -3,7 +3,10 @@
 import pytest, math
 import pandas as pd
 import numpy as np
-from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem
+from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem, tong_hop
+from phoi_nhiem_ai.lop_co_so import ThieuCotError
+
+
 
 class CauHinhGia:
     """Lop gia lap CauHinhDuAn chi chua thuoc tinh du_lieu de test."""
@@ -249,8 +252,95 @@ def test_top_nghe_bao_loi_sai_nam_hoac_top_n():
 
 
 
+# ==================================== TEST tong_hop ===============================
 
 
+def test_tong_hop_tinh_dung_thong_ke_mo_ta():
+    """Gom nhom theo danh sach cot va tinh dung 7 chi so thong ke mo ta."""
+    df = pd.DataFrame([
+        {"ma_vung": "EAS", "sex": "SEX_T", "diem_phoi_nhiem_isco2": 0.2},
+        {"ma_vung": "EAS", "sex": "SEX_T", "diem_phoi_nhiem_isco2": 0.4},
+        {"ma_vung": "EAS", "sex": "SEX_T", "diem_phoi_nhiem_isco2": 0.6},
+        {"ma_vung": "NAC", "sex": "SEX_T", "diem_phoi_nhiem_isco2": 0.5},
+    ])
 
-def test_tong_hop_tinh_tay():
-    pass
+    ket_qua = tong_hop(df, theo=["ma_vung", "sex"])
+
+    cot_chuan = [
+        "ma_vung",
+        "sex",
+        "so_quan_sat",
+        "tong",
+        "trung_binh",
+        "do_lech_chuan",
+        "nho_nhat",
+        "lon_nhat",
+    ]
+    assert list(ket_qua.columns) == cot_chuan
+    assert len(ket_qua) == 2
+
+    # Nhom EAS - SEX_T (3 quan sat: 0.2, 0.4, 0.6)
+    dong_eas = ket_qua[ket_qua["ma_vung"] == "EAS"].iloc[0]
+    assert dong_eas["so_quan_sat"] == 3
+    assert dong_eas["tong"] == pytest.approx(1.2)
+    assert dong_eas["trung_binh"] == pytest.approx(0.4)
+    assert dong_eas["do_lech_chuan"] == pytest.approx(0.2)
+    assert dong_eas["nho_nhat"] == pytest.approx(0.2)
+    assert dong_eas["lon_nhat"] == pytest.approx(0.6)
+
+    # Nhom NAC - SEX_T (1 quan sat -> do_lech_chuan la NaN)
+    dong_nac = ket_qua[ket_qua["ma_vung"] == "NAC"].iloc[0]
+    assert dong_nac["so_quan_sat"] == 1
+    assert dong_nac["tong"] == pytest.approx(0.5)
+    assert dong_nac["trung_binh"] == pytest.approx(0.5)
+    assert pd.isna(dong_nac["do_lech_chuan"])
+    assert dong_nac["nho_nhat"] == pytest.approx(0.5)
+    assert dong_nac["lon_nhat"] == pytest.approx(0.5)
+
+
+def test_tong_hop_nem_thieu_cot_error():
+    """Truyen cot khong ton tai trong 'theo' hoac 'cot_gia_tri' phai nem ThieuCotError."""
+    df = pd.DataFrame({
+        "ma_vung": ["EAS", "NAC"],
+        "diem_phoi_nhiem_isco2": [0.3, 0.5],
+    })
+
+    # Thieu cot trong tham so 'theo' (dang str va list)
+    with pytest.raises(ThieuCotError):
+        tong_hop(df, theo="cot_khong_ton_tai")
+
+    with pytest.raises(ThieuCotError):
+        tong_hop(df, theo=["ma_vung", "ma_thu_nhap"])
+
+    # Thieu cot gia tri muc tieu
+    with pytest.raises(ThieuCotError):
+        tong_hop(df, theo="ma_vung", cot_gia_tri="obs_value")
+
+
+def test_tong_hop_bao_loi_khi_theo_rong():
+    """Truyen danh sach 'theo' rong phai nem ValueError."""
+    df = pd.DataFrame({
+        "ma_vung": ["EAS"],
+        "diem_phoi_nhiem_isco2": [0.3],
+    })
+
+    with pytest.raises(ValueError, match="theo"):
+        tong_hop(df, theo=[])
+
+
+def test_tong_hop_df_rong_tra_ve_bang_rong_chuan_cot():
+    """Khi df rong nhung du cot hop le, tra ve DataFrame 0 dong dung cot chuan."""
+    df_rong = pd.DataFrame(columns=["ma_vung", "thay_doi"])
+
+    ket_qua = tong_hop(df_rong, theo="ma_vung", cot_gia_tri="thay_doi")
+
+    assert ket_qua.empty
+    assert list(ket_qua.columns) == [
+        "ma_vung",
+        "so_quan_sat",
+        "tong",
+        "trung_binh",
+        "do_lech_chuan",
+        "nho_nhat",
+        "lon_nhat",
+    ]

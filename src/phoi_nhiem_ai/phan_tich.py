@@ -6,10 +6,10 @@ import numpy as np
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parent))
 from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
+from phoi_nhiem_ai.lop_co_so import ThieuCotError
 
 
-
-class NhiemVu():
+class NhiemVu:
     """Một nhiệm vụ (task) của nghề nghiệp"""
     def __init__(self, ma_nghe, id, mo_ta, diem_phoi_nhiem):
         '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem là cột score_2025'''
@@ -445,9 +445,55 @@ class PhanTichPhoiNhiem:
 
 
 
-def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-    """Tổng hợp dữ liệu theo các cột đã chọn."""
-    raise NotImplementedError
+def tong_hop(
+    df: pd.DataFrame,
+    theo: str | list[str],
+    cot_gia_tri: str = "diem_phoi_nhiem_isco2",
+) -> pd.DataFrame:
+    """Gom nhom du lieu theo cac cot chi dinh va tinh bang thong ke mo ta.
+
+    Tham so:
+        df: Bang du lieu dau vao can tong hop.
+        theo: Ten mot cot hoac danh sach ten cac cot dung de gom nhom.
+        cot_gia_tri: Ten cot so dung de tinh cac chi so thong ke mo ta
+            (mac dinh la 'diem_phoi_nhiem_isco2').
+
+    Tra ve:
+        DataFrame phang voi moi dong la mot nhom duy nhat, gom cac cot trong 'theo'
+        va 7 cot thong ke: ['so_quan_sat', 'tong', 'trung_binh', 'do_lech_chuan',
+        'nho_nhat', 'lon_nhat'].
+
+    Ngoai le:
+        ValueError: Khi danh sach cot phan nhom 'theo' bi rong.
+        KeyError: Khi bat ky cot nao trong 'theo' hoac 'cot_gia_tri' khong ton tai trong df.
+    """
+    ds_theo = [theo] if isinstance(theo, str) else list(theo)
+    if not ds_theo:
+        raise ValueError("Danh sach cot phan nhom 'theo' khong duoc rong.")
+    cot_thieu = [c for c in [*ds_theo, cot_gia_tri] if c not in df.columns]
+    if cot_thieu:
+        raise ThieuCotError
+
+    cot_thong_ke = ["so_quan_sat", "tong", "trung_binh",
+        "do_lech_chuan", "nho_nhat", "lon_nhat"]
+    cot_ket_qua = [*ds_theo, *cot_thong_ke]
+    if df.empty:
+        return pd.DataFrame(columns=cot_ket_qua)
+
+    ket_qua = (
+        df.groupby(ds_theo, as_index=False, dropna=False)
+        .agg(
+            so_quan_sat=(cot_gia_tri, "count"),
+            tong=(cot_gia_tri, "sum"),
+            trung_binh=(cot_gia_tri, "mean"),
+            do_lech_chuan=(cot_gia_tri, "std"),
+            nho_nhat=(cot_gia_tri, "min"),
+            lon_nhat=(cot_gia_tri, "max"),
+        )
+        .reset_index(drop=True)
+    )
+
+    return ket_qua[cot_ket_qua]
 
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
