@@ -343,8 +343,105 @@ class PhanTichPhoiNhiem:
             .reset_index(drop=True)
         )
 
+    @staticmethod
+    def tong_hop_theo_nghe(df: pd.DataFrame) -> pd.DataFrame:
+        """Gom tong viec lam va tinh ty le dong gop phoi nhiem AI theo tung ma nghe isco2.
 
-    
+        Tham so:
+            df: Bang du lieu da loc lat cat can phan tich (co 'isco2', 'obs_value',
+                'diem_phoi_nhiem_isco2' va tuy chon cot ten nghe).
+
+        Tra ve:
+            DataFrame gom cac cot ['isco2', (ten nghe neu co), 'diem_phoi_nhiem_isco2',
+            'tong_viec_lam', 'ty_le_dong_gop'].
+
+        Ngoai le:
+        """
+        cot_nghe = [c for c in ["isco2", "ten_nghe", "ten_isco2"] if c in df.columns]
+        if not cot_nghe:
+            cot_nghe = ["isco2"]
+        cot_ket_qua = [*cot_nghe, "diem_phoi_nhiem_isco2", "tong_viec_lam", "ty_le_dong_gop"]
+
+        df_sach = df.dropna(subset=["obs_value", "diem_phoi_nhiem_isco2"])
+        if df_sach.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_nghe = df_sach.groupby(cot_nghe, as_index=False).agg(
+            diem_phoi_nhiem_isco2=("diem_phoi_nhiem_isco2", "first"),
+            tong_viec_lam=("obs_value", "sum"),
+        )
+        tich_phoi_nhiem = bang_nghe["diem_phoi_nhiem_isco2"] * bang_nghe["tong_viec_lam"]
+        tong_phoi_nhiem = tich_phoi_nhiem.sum()
+        bang_nghe["ty_le_dong_gop"] = (
+            tich_phoi_nhiem / tong_phoi_nhiem if tong_phoi_nhiem > 0 else 0.0
+        )
+
+        return bang_nghe[cot_ket_qua]
+
+
+    @staticmethod
+    def lay_top_theo_cot(df: pd.DataFrame, cot_sap_xep: list[str], top_n: int) -> pd.DataFrame:
+        """Sap xep giam dan theo danh sach cot uu tien va cat lay top_n dong dau.
+
+        Tham so:
+            df: Bang du lieu can xep hang.
+            cot_sap_xep: Danh sach ten cot sap xep giam dan (cot truoc uu tien hon cot sau).
+            top_n: So luong dong dung dau can lay.
+
+        Tra ve:
+            DataFrame gom toi da top_n dong da danh lai chi so tu 0.
+
+        Ngoai le:
+        """
+        return (
+            df.sort_values(
+                by=cot_sap_xep,
+                ascending=[False] * len(cot_sap_xep),
+            )
+            .head(top_n)
+            .reset_index(drop=True)
+        )
+
+
+    def top_nghe(self, nam: int | None = None, top_n: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Xep hang top nghe nghiep theo diem ky thuat va theo ty le dong gop phoi nhiem AI.
+        Co goi cac ham: chon_nguon_dai_dien, lay_nam_dau_cuoi, tap_can_bang,
+        tong_hop_theo_nghe, lay_top_theo_cot.
+
+        Tham so:
+            nam: Moc nam can phan tich (neu None se mac dinh lay nam_cuoi).
+            top_n: So luong nghe dung dau can lay (neu None se lay tu cau_hinh hoac mac dinh 10).
+
+        Tra ve:
+            Cap hai DataFrame (top_ky_thuat, top_dong_gop) sap xep giam dan doc lap.
+
+        Ngoai le:
+            ValueError: Khi nam khong ton tai trong tap can bang hoac top_n <= 0.
+        """
+        df_nguon = self.chon_nguon_dai_dien(self.df)
+        df_cb = self.tap_can_bang(df_nguon, self.cau_hinh)
+
+        if nam is None:
+            _, nam = self.lay_nam_dau_cuoi(df_nguon, self.cau_hinh)
+        if top_n is None:
+            top_n = int(self.cau_hinh.du_lieu["phan_tich"].get("top_n", 10)) if self.cau_hinh is not None else 10
+
+        if top_n <= 0:
+            raise ValueError("top_n phai lon hon 0.")
+        if nam not in df_cb["time"].unique():
+            raise ValueError(f"Nam {nam} khong ton tai trong tap can bang.")
+
+        df_nam = df_cb[(df_cb["time"] == nam) & (df_cb["sex"] == "SEX_T")]
+        bang_nghe = self.tong_hop_theo_nghe(df_nam)
+
+        top_ky_thuat = self.lay_top_theo_cot(
+            bang_nghe, ["diem_phoi_nhiem_isco2", "tong_viec_lam"], top_n
+        )
+        top_dong_gop = self.lay_top_theo_cot(
+            bang_nghe, ["ty_le_dong_gop", "diem_phoi_nhiem_isco2"], top_n
+        )
+
+        return top_ky_thuat, top_dong_gop
 
 
 

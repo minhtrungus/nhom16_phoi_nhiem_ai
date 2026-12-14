@@ -93,3 +93,19 @@ Chuyển từ bảng chi tiết theo nghề (*long format*) sang bảng tổng h
 
 --- 
 
+# Quy trình xử lý hàm `top_nghe`
+
+1. **Chuẩn hóa nguồn và phạm vi mẫu:**
+   * Gọi `chon_nguon_dai_dien` và `tap_can_bang` để đảm bảo mỗi quốc gia chỉ có một nguồn khảo sát duy nhất và đồng nhất tập quốc gia.
+
+2. **Chốt lát cắt giới tính và thời gian:**
+   * Chỉ giữ các dòng tổng hợp `SEX_T` (loại bỏ `SEX_M`, `SEX_F` để tránh đếm lặp).
+   * Lọc tại một mốc năm cụ thể (mặc định nên lấy `nam_cuoi` — năm mới nhất trong cấu hình, hoặc cho phép truyền tham số `nam` tùy chọn) để không cộng dồn số lượng việc làm của cùng một người qua nhiều năm.
+
+3. **Gom nhóm theo mã nghề (`isco2`):**
+   * Cộng tổng `obs_value` theo từng mã nghề `isco2` (kèm tên nghề nếu bảng có cột mô tả). Vì `diem_phoi_nhiem_isco2` gắn cố định với từng mã `isco2`, giá trị điểm kỹ thuật của mỗi nghề được giữ nguyên không đổi.
+
+4. **Tính toán, sắp xếp độc lập và cắt `top_n`:**
+   * Từ bảng đã gom theo nghề, tính tích `diem × tong_viec_lam` rồi chia cho tổng để ra `ty_le_dong_gop`:
+     $$\text{ty\_le\_dong\_gop}_i = \frac{\text{diem}_i \times \text{tong\_viec\_lam}_i}{\sum_{j} (\text{diem}_j \times \text{tong\_viec\_lam}_j)}$$
+   * Tách làm hai luồng sắp xếp giảm dần độc lập (một bảng theo `diem_phoi_nhiem_isco2`, một bảng theo `ty_le_dong_gop`), lấy `top_n` dòng đầu (ví dụ `top_n=10`, có thể đọc từ `cau_hinh.yaml` nếu có) và trả về cặp 2 DataFrame riêng biệt.

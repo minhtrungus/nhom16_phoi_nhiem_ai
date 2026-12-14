@@ -2,6 +2,7 @@
 
 import pytest, math
 import pandas as pd
+import numpy as np
 from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem
 
 class CauHinhGia:
@@ -161,7 +162,90 @@ def test_thay_doi_theo_nuoc_tra_ve_bang_rong_chuan_cot():
 
 
 
+# ===================================== TEST top_nghe =======================================\
 
+def test_tong_hop_theo_nghe_xu_ly_nan_va_tong_bang_khong():
+    """Loai bo dong NaN truoc khi gom nhom va khong chia cho 0 khi tong phoi nhiem = 0."""
+    df = pd.DataFrame([
+        # Dong hop le nhung diem = 0 -> tong phoi nhiem bang 0
+        {"isco2": "61", "obs_value": 500.0, "diem_phoi_nhiem_isco2": 0.0},
+        # Cac dong bi NaN -> phai bi loai bo
+        {"isco2": "41", "obs_value": np.nan, "diem_phoi_nhiem_isco2": 0.7},
+        {"isco2": "25", "obs_value": 200.0, "diem_phoi_nhiem_isco2": np.nan},
+    ])
+
+    ket_qua = PhanTichPhoiNhiem.tong_hop_theo_nghe(df)
+
+    assert len(ket_qua) == 1
+    assert ket_qua.iloc[0]["isco2"] == "61"
+    assert ket_qua.iloc[0]["tong_viec_lam"] == pytest.approx(500.0)
+    assert ket_qua.iloc[0]["ty_le_dong_gop"] == pytest.approx(0.0)
+
+    # Truong hop toan bo du lieu bi NaN -> tra ve bang rong dung cot chuan
+    df_toan_nan = df.iloc[1:]
+    ket_qua_rong = PhanTichPhoiNhiem.tong_hop_theo_nghe(df_toan_nan)
+    assert ket_qua_rong.empty
+    assert list(ket_qua_rong.columns) == [
+        "isco2",
+        "diem_phoi_nhiem_isco2",
+        "tong_viec_lam",
+        "ty_le_dong_gop",
+    ]
+
+
+def test_top_nghe_khac_thu_hang_ky_thuat_va_dong_gop():
+    """Kiem tra hai bang tra ve xep hang doc lap giua diem ky thuat va ty le dong gop."""
+    df = pd.DataFrame([
+        # Moc 2022 de VNM du dieu kien tap can bang
+        {"ref_area": "VNM", "time": 2022, "source": "LFS", "sex": "SEX_T",
+         "isco2": "41", "obs_value": 10.0, "diem_phoi_nhiem_isco2": 0.8},
+        # Moc 2025:
+        # - Nghe 41: diem cao (0.8), it lao dong (10) -> tich = 8
+        # - Nghe 25: diem trung binh (0.5), it lao dong (20) -> tich = 10
+        # - Nghe 52: diem thap hon (0.3), rat dong lao dong (1000) -> tich = 300
+        # Tong tich = 318
+        {"ref_area": "VNM", "time": 2025, "source": "LFS", "sex": "SEX_T",
+         "isco2": "41", "obs_value": 10.0, "diem_phoi_nhiem_isco2": 0.8},
+        {"ref_area": "VNM", "time": 2025, "source": "LFS", "sex": "SEX_T",
+         "isco2": "25", "obs_value": 20.0, "diem_phoi_nhiem_isco2": 0.5},
+        {"ref_area": "VNM", "time": 2025, "source": "LFS", "sex": "SEX_T",
+         "isco2": "52", "obs_value": 1000.0, "diem_phoi_nhiem_isco2": 0.3},
+    ])
+    cau_hinh = CauHinhGia({"phan_tich": {"nam_dau": 2022, "nam_cuoi": 2025}})
+
+    pt = PhanTichPhoiNhiem(df, cau_hinh=cau_hinh)
+    top_ky_thuat, top_dong_gop = pt.top_nghe(nam=2025, top_n=2)
+
+    # Top ky thuat xep theo diem: 41 (0.8) -> 25 (0.5)
+    assert list(top_ky_thuat["isco2"]) == ["41", "25"]
+    assert list(top_ky_thuat["diem_phoi_nhiem_isco2"]) == pytest.approx([0.8, 0.5])
+
+    # Top dong gop xep theo ty le: 52 (300/318) -> 25 (10/318)
+    assert list(top_dong_gop["isco2"]) == ["52", "25"]
+    assert list(top_dong_gop["ty_le_dong_gop"]) == pytest.approx(
+        [300.0 / 318.0, 10.0 / 318.0]
+    )
+
+
+def test_top_nghe_bao_loi_sai_nam_hoac_top_n():
+    """Truyen nam khong co trong tap can bang hoac top_n <= 0 phai nem ValueError."""
+    df = pd.DataFrame([
+        {"ref_area": "VNM", "time": 2022, "source": "LFS", "sex": "SEX_T",
+         "isco2": "41", "obs_value": 100.0, "diem_phoi_nhiem_isco2": 0.6},
+        {"ref_area": "VNM", "time": 2025, "source": "LFS", "sex": "SEX_T",
+         "isco2": "41", "obs_value": 120.0, "diem_phoi_nhiem_isco2": 0.6},
+    ])
+    cau_hinh = CauHinhGia({"phan_tich": {"nam_dau": 2022, "nam_cuoi": 2025}})
+    pt = PhanTichPhoiNhiem(df, cau_hinh=cau_hinh)
+
+    with pytest.raises(ValueError, match="khong ton tai"):
+        pt.top_nghe(nam=2099, top_n=5)
+
+    with pytest.raises(ValueError, match="top_n"):
+        pt.top_nghe(nam=2025, top_n=0)
+
+    with pytest.raises(ValueError, match="top_n"):
+        pt.top_nghe(nam=2025, top_n=-3)
 
 
 
