@@ -1,9 +1,10 @@
 """Kiểm thử phân tích dữ liệu."""
 
 import pytest, math
+from pathlib import Path
 import pandas as pd
 import numpy as np
-from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem, tong_hop
+from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem, tong_hop, tra_loi_cau_hoi
 from phoi_nhiem_ai.lop_co_so import ThieuCotError
 
 
@@ -344,3 +345,53 @@ def test_tong_hop_df_rong_tra_ve_bang_rong_chuan_cot():
         "nho_nhat",
         "lon_nhat",
     ]
+
+
+# ====================================== TEST tra_loi_cau_hoi ==================================-
+
+@pytest.fixture(scope="module")
+def df_mau() -> pd.DataFrame:
+    """Doc du lieu mau tu thu muc du_lieu_mau/bang_da_noi.csv."""
+    goc = Path(__file__).resolve()
+    duong_dan = goc / "du_lieu_mau" / "bang_da_noi.csv"
+    if not duong_dan.exists():
+        duong_dan = Path(__file__).resolve().parent / "du_lieu_mau" / "bang_da_noi.csv"
+    return pd.read_csv(duong_dan)
+
+
+def test_tra_loi_cau_hoi_tinh_dung(df_mau: pd.DataFrame):
+    """Doi chieu ket qua tra_loi_cau_hoi voi cac phuong thuc phan tich tren bang_da_noi.csv."""
+    kq = tra_loi_cau_hoi(df_mau)
+    pt = PhanTichPhoiNhiem(df_mau)
+
+    df_nuoc = pt.thay_doi_theo_nuoc()
+    df_gioi = pt.chenh_lech_gioi()
+    df_gioi_cuoi = df_gioi[df_gioi["time"] == df_gioi["time"].max()]
+    df_thu_nhap = pt.theo_nhom_thu_nhap()
+    top_kt, top_dg = pt.top_nghe(top_n=1)
+
+    assert kq["so_nuoc"] == len(df_nuoc)
+    assert kq["thay_doi_tb"] == pytest.approx(round(float(df_nuoc["thay_doi"].mean()), 4))
+    assert kq["chenh_lech_gioi_tb"] == pytest.approx(
+        round(float(df_gioi_cuoi["chenh_lech"].mean()), 4)
+    )
+    assert kq["nhom_thu_nhap_tang_manh"] == str(df_thu_nhap.iloc[0]["ma_thu_nhap"])
+    assert kq["muc_tang_nhom_thu_nhap"] == pytest.approx(
+        round(float(df_thu_nhap.iloc[0]["thay_doi_tb"]), 4)
+    )
+    assert kq["nghe_diem_cao_nhat"] == str(top_kt.iloc[0]["isco2"])
+    assert kq["nghe_dong_gop_lon_nhat"] == str(top_dg.iloc[0]["isco2"])
+
+
+def test_tra_loi_cau_hoi_kieu_du_lieu(df_mau: pd.DataFrame):
+    """Tra ve dict co tu 3 khoa tro len, moi gia tri la kieu nguyen thuy Python."""
+    kq = tra_loi_cau_hoi(df_mau)
+
+    assert isinstance(kq, dict)
+    assert len(kq) >= 3
+    for gia_tri in kq.values():
+        assert type(gia_tri) in (int, float, str)
+
+
+
+

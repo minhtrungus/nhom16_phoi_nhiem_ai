@@ -496,6 +496,69 @@ def tong_hop(
     return ket_qua[cot_ket_qua]
 
 
-def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
-    """Tính các kết quả chính."""
-    raise NotImplementedError
+def tra_loi_cau_hoi(df: pd.DataFrame, cau_hinh: CauHinhDuAn | None = None) -> dict[str, int | float | str]:
+    """Tong hop cac chi so ket luan chinh cua du an thanh tu dien phang.
+    Khoi tao PhanTichPhoiNhiem va goi cac phuong thuc phan tich de dam bao
+    so lieu dong nhat giua ma nguon, bao cao va slide.
+
+    Tham so:
+        df: Bang du lieu dau vao da chuan hoa.
+        cau_hinh: Doi tuong CauHinhDuAn chua cau hinh moc nam va top_n.
+
+    Tra ve:
+        Tu dien gom cac khoa kieu nguyen thuy (int, float, str):
+        'so_nuoc', 'thay_doi_tb', 'chenh_lech_gioi_tb',
+        'nhom_thu_nhap_tang_manh', 'muc_tang_nhom_thu_nhap',
+        'nghe_diem_cao_nhat', 'nghe_dong_gop_lon_nhat'.
+
+    Ngoai le:
+    """
+    pt = PhanTichPhoiNhiem(df, cau_hinh)
+
+    # 1. Quy mo mau va thay doi trung binh cap quoc gia
+    df_nuoc = pt.thay_doi_theo_nuoc()
+    so_nuoc = int(len(df_nuoc))
+    thay_doi_tb = (
+        round(float(df_nuoc["thay_doi"].mean()), 4)
+        if not df_nuoc.empty else 0.0
+    )
+
+    # 2. Chenh lech gioi tinh (Nu - Nam) trung binh tai nam moi nhat
+    df_gioi = pt.chenh_lech_gioi()
+    if not df_gioi.empty:
+        df_gioi_cuoi = df_gioi[df_gioi["time"] == df_gioi["time"].max()]
+        chenh_lech_gioi_tb = round(float(df_gioi_cuoi["chenh_lech"].mean()), 4)
+    else:
+        chenh_lech_gioi_tb = 0.0
+
+    # 3. Nhom thu nhập co muc tang trung binh cao nhat (da sap xep giam dan)
+    df_thu_nhap = pt.theo_nhom_thu_nhap()
+    if not df_thu_nhap.empty:
+        nhom_thu_nhap_tang_manh = str(df_thu_nhap.iloc[0]["ma_thu_nhap"])
+        muc_tang_nhom_thu_nhap = round(float(df_thu_nhap.iloc[0]["thay_doi_tb"]), 4)
+    else:
+        nhom_thu_nhap_tang_manh = "N/A"
+        muc_tang_nhom_thu_nhap = 0.0
+
+    # 4. Nghe dan dau theo diem ky thuat va theo ty le dong gop
+    if not df_nuoc.empty:
+        top_kt, top_dg = pt.top_nghe(top_n=1)
+        nghe_diem_cao_nhat = (
+            str(top_kt.iloc[0]["isco2"]) if not top_kt.empty else "N/A"
+        )
+        nghe_dong_gop_lon_nhat = (
+            str(top_dg.iloc[0]["isco2"]) if not top_dg.empty else "N/A"
+        )
+    else:
+        nghe_diem_cao_nhat = "N/A"
+        nghe_dong_gop_lon_nhat = "N/A"
+
+    return {
+        "so_nuoc": so_nuoc,
+        "thay_doi_tb": thay_doi_tb,
+        "chenh_lech_gioi_tb": chenh_lech_gioi_tb,
+        "nhom_thu_nhap_tang_manh": nhom_thu_nhap_tang_manh,
+        "muc_tang_nhom_thu_nhap": muc_tang_nhom_thu_nhap,
+        "nghe_diem_cao_nhat": nghe_diem_cao_nhat,
+        "nghe_dong_gop_lon_nhat": nghe_dong_gop_lon_nhat,
+    }
