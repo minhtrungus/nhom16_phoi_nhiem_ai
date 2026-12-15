@@ -444,6 +444,15 @@ class PhanTichPhoiNhiem:
         return top_ky_thuat, top_dong_gop
 
 
+    def __len__(self):
+        return self.df.shape[0]
+
+
+    def __repr__(self):
+        so_dong = len(self)
+        so_nuoc = self.df["ref_area"].nunique(dropna=True)
+        return f"{type(self).__name__}({so_dong} dong, {so_nuoc} nuoc)"
+
 
 def tong_hop(
     df: pd.DataFrame,
