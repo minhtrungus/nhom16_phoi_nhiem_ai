@@ -1,14 +1,294 @@
 """Vẽ biểu đồ kết quả."""
 
 from pathlib import Path
-
 import pandas as pd
+from .phan_tich import PhanTichPhoiNhiem, tong_hop, tra_loi_cau_hoi
 
 
 class TrucQuanPhoiNhiem:
-    """Tạo các biểu đồ kết quả."""
+    """Ve va xuat cac bieu do phoi nhiem AI ra file PNG tu ket qua phan tich.
+
+    Lop ap dung quan he chua (composition): nhan mot doi tuong PhanTichPhoiNhiem
+    va chi goi cac phuong thuc phan tich co san de tao bieu do.
+    """
+
+    def __init__(self, phan_tich: PhanTichPhoiNhiem, dpi: int | None = None) -> None:
+        """Khoi tao bo truc quan hoa ket qua phoi nhiem AI.
+
+        Tham so:
+            phan_tich: Doi tuong PhanTichPhoiNhiem da duoc khoi tao hop le.
+            dpi: Do phan giai anh PNG ghi de (neu None se doc tu cau hinh).
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            TypeError: Khi phan_tich khong phai la doi tuong PhanTichPhoiNhiem.
+            ValueError: Khi dpi truyen vao khong phai so nguyen >= 150.
+        """
+        if not isinstance(phan_tich, PhanTichPhoiNhiem):
+            raise TypeError("phan_tich phai la mot doi tuong PhanTichPhoiNhiem.")
+        if dpi is not None and (
+            not isinstance(dpi, int) or dpi < 150
+        ):
+            raise ValueError("dpi phai la so nguyen >= 150.")
+        self.phan_tich = phan_tich
+        self._dpi = dpi
+
+
+    @property
+    def dpi(self) -> int:
+        """Tra ve do phan giai anh PNG (>= 150), uu tien gia tri ghi de
+        hoac doc tu cau hinh (mac dinh 150 neu khong co cau hinh).
+
+        Tra ve:
+            So nguyen do phan giai DPI (>= 150).
+
+        Ngoai le:
+            ValueError: Khi dpi trong cau hinh nho hon 150 hoac sai kieu.
+        """
+        if self._dpi is not None:
+            return self._dpi
+
+        cau_hinh = self.phan_tich.cau_hinh
+        if cau_hinh is not None:
+            # Sua "bieu_do" dung voi ten khoa chua 'dpi' trong file cau hinh cua ban
+            gia_tri = cau_hinh.du_lieu.get("bieu_do", {}).get("dpi", 150)
+        else:
+            gia_tri = 150
+
+        if not isinstance(gia_tri, int) or gia_tri < 150:
+            raise ValueError(
+                f"dpi trong cau hinh phai la so nguyen >= 150, nhan {gia_tri}."
+            )
+        return gia_tri
+
+
+    def ve_nhom_thu_nhap(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do cot thay doi diem phoi nhiem AI trung binh theo nhom thu nhap.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('nhom_thu_nhap.png').
+
+        Ngoai le:
+            ValueError: Khi bang ket qua nhom thu nhap rong sau khi loc NaN.
+        """
+        import matplotlib.pyplot as plt
+
+        df_tn = self.phan_tich.theo_nhom_thu_nhap().dropna(subset=["ma_thu_nhap", "thay_doi_tb"])
+        if df_tn.empty:
+            raise ValueError("Khong co du lieu nhom thu nhap de ve bieu do.")
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "nhom_thu_nhap.png"
+
+        fig, ax = plt.subplots(figsize=(8, 5))
+        try:
+            nhan_x = df_tn["ma_thu_nhap"].astype(str)
+            gia_tri = df_tn["thay_doi_tb"]
+
+            cot = ax.bar(nhan_x, gia_tri, color="#2563EB", label="Thay đổi trung bình")
+            ax.bar_label(cot, fmt="%+.4f", padding=3, fontsize=9)
+            ax.axhline(0.0, color="#374151", linewidth=1.0, linestyle="--", label="Mốc 0")
+
+            y_min = min(0.0, float(gia_tri.min()))
+            y_max = max(0.0, float(gia_tri.max()))
+            dem = (y_max - y_min) * 0.25
+            if dem == 0:
+                ax.set_ylim(-0.01, 0.01)
+            else:
+                if y_min < 0:
+                    y_min -= dem
+                if y_max > 0:
+                    y_max += dem
+                ax.set_ylim(y_min, y_max)
+
+            ax.set_xlabel("Nhóm thu nhập (mã World Bank)")
+            ax.set_ylabel("Thay đổi điểm phơi nhiễm AI (điểm, thang 0-1)")
+            ax.set_title("Thay đổi điểm phơi nhiễm AI trung bình theo nhóm thu nhập")
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.set_axisbelow(True)
+            ax.legend()
+
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+
+
+    def ve_chenh_lech_gioi(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do duong chenh lech phoi nhiem AI Nu tru Nam qua cac nam.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('chenh_lech_gioi.png').
+
+        Ngoai le:
+            ValueError: Khi bang chenh lech gioi rong sau khi loc NaN.
+        """
+        import matplotlib.pyplot as plt
+        from matplotlib.ticker import MaxNLocator
+
+        df_gioi = self.phan_tich.chenh_lech_gioi().dropna(subset=["time", "chenh_lech"])
+        if df_gioi.empty:
+            raise ValueError("Khong co du lieu chenh lech gioi de ve bieu do.")
+
+        bang_nam = df_gioi.groupby("time", as_index=False)["chenh_lech"].agg(trung_binh="mean", trung_vi="median")
+        bang_nam = bang_nam.sort_values("time")
+        nam = bang_nam["time"]
+        tb = bang_nam["trung_binh"]
+        tv = bang_nam["trung_vi"]
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "chenh_lech_gioi.png"
+
+        nam_dau = int(nam.min())
+        nam_cuoi = int(nam.max())
+        if nam_dau == nam_cuoi:
+            tieu_de = f"Chênh lệch phơi nhiễm AI (Nữ - Nam), năm {nam_dau}"
+        else:
+            tieu_de = f"Chênh lệch phơi nhiễm AI (Nữ - Nam), {nam_dau}-{nam_cuoi}"
+
+        fig, ax = plt.subplots(figsize=(8, 5))
+        try:
+            ax.axhline(0.0, color="#374151", linewidth=1.2, linestyle=":", label="Cân bằng giới (0)")
+            ax.plot(nam, tb, marker="o", linewidth=2.0, color="#7C3AED", clip_on=False, label="Trung bình")
+            ax.plot(nam, tv, marker="s", linewidth=1.8, linestyle="--", color="#059669", clip_on=False, label="Trung vị")
+
+            y_min = min(0.0, float(tb.min()), float(tv.min()))
+            y_max = max(0.0, float(tb.max()), float(tv.max()))
+            dem = (y_max - y_min) * 0.2
+            if dem == 0:
+                ax.set_ylim(-0.01, 0.01)
+            else:
+                if y_min < 0:
+                    y_min -= dem
+                if y_max > 0:
+                    y_max += dem
+                ax.set_ylim(y_min, y_max)
+
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+            ax.set_xlabel("Năm (mốc thời gian)")
+            ax.set_ylabel("Chênh lệch Nữ - Nam (điểm, thang 0-1)")
+            ax.set_title(tieu_de)
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.legend()
+
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+
+
+    def ve_top_nghe(self, thu_muc_ra: Path, top_n: int = 7) -> Path:
+        """Ve 1 hinh gom 2 bieu do cot ngang top nghe theo diem va dong gop.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('top_nghe.png').
+
+        Ngoai le:
+            ValueError: Khi mot trong hai bang top nghe rong sau khi loc NaN.
+        """
+        import matplotlib.pyplot as plt
+
+        top_diem, top_dg = self.phan_tich.top_nghe(top_n=top_n)
+        cot_diem = "diem_phoi_nhiem_isco2"
+        cot_dg = "ty_le_dong_gop"
+
+        df_diem = top_diem.dropna(subset=["isco2", cot_diem]).sort_values(cot_diem, ascending=True)
+        df_dg = top_dg.dropna(subset=["isco2", cot_dg]).sort_values(cot_dg, ascending=True)
+        if df_diem.empty or df_dg.empty:
+            raise ValueError("Khong co du lieu top nghe de ve bieu do.")
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "top_nghe.png"
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+        try:
+            # Hinh 1: theo diem phoi nhiem ky thuat
+            cot1 = ax1.barh(df_diem["isco2"].astype(str), df_diem[cot_diem], color="#2563EB",) # bo  label="Điểm phơi nhiễm AI"
+            ax1.bar_label(cot1, fmt="%.4f", padding=3, fontsize=9)
+            x1_max = float(df_diem[cot_diem].max())
+            if x1_max == 0:
+                ax1.set_xlim(0.0, 1.0)
+            else:
+                ax1.set_xlim(0.0, x1_max * 1.2)
+            ax1.set_xlabel("Điểm phơi nhiễm AI (điểm, thang 0-1)")
+            ax1.set_ylabel("Nhóm nghề (mã ISCO-08 2 chữ số)")
+            ax1.set_title(f"Top {len(df_diem)} nghề theo điểm kỹ thuật")
+            ax1.grid(axis="x", linestyle="--", alpha=0.4)
+            ax1.set_axisbelow(True)
+            # ax1.legend()
+
+            # Hinh 2: theo dong gop thuc te
+            gia_tri_dg = df_dg["ty_le_dong_gop"] * 100
+            cot2 = ax2.barh(df_dg["isco2"].astype(str), gia_tri_dg, color="#059669", ) # label="Tỷ lệ đóng góp"
+            ax2.bar_label(cot2, fmt="%.2f%%", padding=3, fontsize=9)
+            x2_max = float(gia_tri_dg.max())
+            if x2_max == 0:
+                ax2.set_xlim(0.0, 0.1)
+            else:
+                ax2.set_xlim(0.0, x2_max * 1.2)
+            ax2.set_xlabel("Tỷ lệ đóng góp")
+            ax2.set_ylabel("Nhóm nghề (mã ISCO-08 2 chữ số)")
+            ax2.set_title(f"Top {len(df_dg)} nghề theo đóng góp thực tế")
+            ax2.grid(axis="x", linestyle="--", alpha=0.4)
+            ax2.set_axisbelow(True)
+            # ax2.legend()
+
+            fig.suptitle("So sánh top nhóm nghề chịu tác động của AI", fontsize=13)
+            fig.tight_layout(rect=[0, 0, 1, 0.94])
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+
 
 
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu các biểu đồ."""
     raise NotImplementedError
+
+
+
+def main():
+    import sys
+    sys.path.insert(0, str(Path.cwd().parent / "src"))
+    from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
+
+    duong_dan_goc = Path.cwd().parent
+    cau_hinh = CauHinhDuAn.tu_tep(duong_dan_goc / "cau_hinh.yaml")
+    path_data = duong_dan_goc / "data" / "processed" / "phoi_nhiem_viec_lam.csv"
+    thu_muc_ra = duong_dan_goc / "ket_qua" / "hinh"
+
+    df_noi = pd.read_csv(path_data)
+    print(df_noi.head())
+
+    pt = PhanTichPhoiNhiem(df_noi, cau_hinh)
+    tq = TrucQuanPhoiNhiem(pt)
+    print("DPI:", tq.dpi)
+
+    path_tn = tq.ve_nhom_thu_nhap(thu_muc_ra)
+    path_gioi = tq.ve_chenh_lech_gioi(thu_muc_ra)
+    path_top = tq.ve_top_nghe(thu_muc_ra)
+    print("Da luu bieu do thu nhap:", path_tn)
+    print("Da luu bieu do gioi:", path_gioi)
+    print("Da luu bieu do top nghe:", path_top)
+
+
+if __name__ == "__main__":
+    main()
