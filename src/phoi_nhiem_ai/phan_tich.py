@@ -2,13 +2,14 @@
 
 import sys
 import pandas as pd
+import numpy as np
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parent))
 from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
+from phoi_nhiem_ai.lop_co_so import ThieuCotError
 
 
-
-class NhiemVu():
+class NhiemVu:
     """Một nhiệm vụ (task) của nghề nghiệp"""
     def __init__(self, ma_nghe, id, mo_ta, diem_phoi_nhiem):
         '''id là cột taskID, mo_ta là cột Task_ISCO, diem_phoi_nhiem là cột score_2025'''
@@ -73,26 +74,500 @@ class Nghe:
         return hash((type(self), self.ma_nghe, self.ten, self.nhom_phoi_nhiem))
 
 
-class CacNghe:
-    """Dict chứa các nghề"""
 
 
 class PhanTichPhoiNhiem:
     """Tính các chỉ số phơi nhiễm."""
     def __init__(self, df: pd.DataFrame,
                  cau_hinh: CauHinhDuAn | None = None) -> None:
-        ''''''
+        '''Ngoai le: df rong raise ValueError'''
+        if df.empty:
+            raise ValueError("df phai la du lieu da merge va khong duoc rong.")
+        self.df = df
+        self.cau_hinh = cau_hinh
+
     @staticmethod
-    def diem_co_trong_so(viec_lam: pd.Series, diem: pd.Series) -> float:
-        ''''''
+    def diem_co_trong_so(so_viec_lam: pd.Series, diem: pd.Series) -> float:
+        """Tinh diem phoi nhiem AI co trong so theo so viec lam.
+        
+            Tham so:
+                so_viec_lam: chuoi so lieu (Series) chua so luong viec lam.
+                diem: chuoi so lieu (Series) chua diem phoi nhiem AI tuong ung.
+        
+            Tra ve:
+                Gia tri diem trung binh co trong so (float), tra ve NaN neu tong viec lam <= 0.
+        
+            Ngoai le:
+                ValueError: khi index cua hai Series dau vao khong khop nhau.
+            """
+        if not so_viec_lam.index.equals(diem.index):
+            raise ValueError("index cua so_viec_lam khong giong cua diem")
+        hop_le = so_viec_lam.notna() & diem.notna()
+        viec_lam_sach = so_viec_lam[hop_le]
+        diem_sach = diem[hop_le]
+    
+        if viec_lam_sach.empty or viec_lam_sach.sum() <= 0:
+            return float("nan")
+        return float(np.average(diem_sach, weights=viec_lam_sach))
 
 
+    @staticmethod
+    def chon_nguon_dai_dien(df: pd.DataFrame) -> pd.DataFrame:
+        '''
+        Chon mot nguon (source) dai dien cho moi cap nuoc - nam de tranh dem lap.
+        Uu tien nguon co tong so viec lam lon nhat trong nam vi phan anh
+        pham vi bao phu nen kinh te day du nhat (bao gom ca khu vuc phi chinh thuc).
 
-def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-    """Tổng hợp dữ liệu theo các cột đã chọn."""
-    raise NotImplementedError
+            Tham so:
+
+            Tra ve:
+                DataFrame da loc bo cac nguon khong duoc chon
+        '''
+        if "SEX_T" in df['sex'].values:
+            df_tinh_tong = df[df['sex'] == "SEX_T"]
+        tong_theo_nguon = df_tinh_tong.groupby(
+            ["ref_area", "time", "source"], as_index=False
+        )["obs_value"].sum()
+
+        nguon_dai_dien = (
+            tong_theo_nguon.sort_values("obs_value", ascending=False)
+            .drop_duplicates(subset=["ref_area", "time"], keep="first")
+            [["ref_area", "time", "source"]]
+        )
+
+        return df.merge(nguon_dai_dien, on=["ref_area", "time", "source"], how="inner")
 
 
-def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
-    """Tính các kết quả chính."""
-    raise NotImplementedError
+    @staticmethod
+    def lay_nam_dau_cuoi(df: pd.DataFrame, cau_hinh: CauHinhDuAn = None):
+        '''Lay nam dau va nam cuoi tu yaml
+        Neu yaml khong co thi lay tu chinh dataframe
+        
+            Tham so: df la dataframe chua du lieu gop, cau_hinh la cho de lay du lieu tu yaml
+
+            Tra ve: nam_dau, nam_cuoi voi kieu la int
+            
+            Ngoai le: df empty thi raise ValueError'''
+        if df.empty:
+            raise ValueError("df bi rong")
+        if cau_hinh is not None:
+            nam_dau = cau_hinh.du_lieu["phan_tich"]["nam_dau"]
+            nam_cuoi = cau_hinh.du_lieu["phan_tich"]["nam_cuoi"]
+        else:
+            nam_dau = int(df["time"].min())
+            nam_cuoi = int(df["time"].max())
+        return nam_dau, nam_cuoi
+
+
+    @staticmethod
+    def tap_can_bang(df: pd.DataFrame, cau_hinh: CauHinhDuAn = None) -> pd.DataFrame:
+        """Loc tap du lieu can bang chi giu cac nuoc co du so lieu o ca nam dau va nam cuoi.
+        
+        Tra ve:
+            DataFrame moi chi gom cac quoc gia co mat o ca hai moc nam.
+        """
+        try:
+            nam_dau, nam_cuoi = PhanTichPhoiNhiem.lay_nam_dau_cuoi(df, cau_hinh)
+        except ValueError:
+            return df.copy()
+
+        # tim ma nuoc xuat hien o tung 2 moc nam
+        nuoc_nam_dau = set(df.loc[df["time"] == nam_dau, "ref_area"].dropna())
+        nuoc_nam_cuoi = set(df.loc[df["time"] == nam_cuoi, "ref_area"].dropna())
+        # giao 2 tap hop
+        nuoc_hop_le = nuoc_nam_dau & nuoc_nam_cuoi
+
+        # loc ra ket qua
+        dieu_kien = df["ref_area"].isin(nuoc_hop_le) & df["time"].between(nam_dau, nam_cuoi)
+        return df[dieu_kien].copy()
+
+
+    @staticmethod
+    def tinh_diem_theo_nhom(df: pd.DataFrame, cot_nhom: list[str]) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI co trong so theo danh sach cot phan nhom bat ky.
+        
+            Tham so:
+                df: Bang du lieu da co 'obs_value' va 'diem_phoi_nhiem_isco2'.
+                cot_nhom: Danh sach ten cot dung de gom nhom (vd: ['ref_area', 'time']).
+        
+            Tra ve:
+                DataFrame gom cac cot trong `cot_nhom` kem cot 'diem'.
+            """
+        return (
+            df.groupby(cot_nhom, as_index=False, dropna=False)[
+                ["obs_value", "diem_phoi_nhiem_isco2"]
+            ]
+            .apply(
+                lambda nhom: pd.Series({
+                    "diem": PhanTichPhoiNhiem.diem_co_trong_so(
+                        nhom["obs_value"], nhom["diem_phoi_nhiem_isco2"]
+                    )
+                })
+            )
+        )
+
+
+    @staticmethod
+    def tinh_thay_doi_hai_nam(
+        df_diem: pd.DataFrame, cot_dinh_danh: list[str],
+        nam_dau: int, nam_cuoi: int
+    ) -> pd.DataFrame:
+        """Xoay bang diem tu dang dai sang dang rong theo 2 moc nam va tinh hieu.
+        
+            Tham so:
+                df_diem: Bang ket qua tu `tinh_diem_theo_nhom` (phai co cot 'time' va 'diem').
+                cot_dinh_danh: Danh sach cot giu lam hang (vd: ['ref_area', 'ma_vung', 'ma_thu_nhap']).
+                nam_dau: Moc nam bat dau.
+                nam_cuoi: Moc nam ket thuc.
+        
+            Tra ve:
+                DataFrame dang rong voi diem hai moc nam va cot 'thay_doi' = cuoi - dau.
+            """
+        col_dau = f"diem_{nam_dau}"
+        col_cuoi = f"diem_{nam_cuoi}"
+        cot_ket_qua = [*cot_dinh_danh, col_dau, col_cuoi, "thay_doi"]
+
+        bang_rong = df_diem.pivot(
+            index=cot_dinh_danh,
+            columns="time",
+            values="diem"
+        ).reset_index()
+        bang_rong.columns.name = None
+
+        if nam_dau not in bang_rong.columns or nam_cuoi not in bang_rong.columns:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_rong = bang_rong.rename(columns={nam_dau: col_dau, nam_cuoi: col_cuoi})
+        bang_rong = bang_rong.dropna(subset=[col_dau, col_cuoi]).copy()
+        bang_rong["thay_doi"] = bang_rong[col_cuoi] - bang_rong[col_dau]
+
+        return bang_rong[cot_ket_qua].reset_index(drop=True)
+
+
+    def thay_doi_theo_nuoc(self) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI hai moc nam va muc thay doi theo tung quoc gia.
+        Co goi cac ham: lay_nam_dau_cuoi, chon_nguon_dai_dien, tap_can_bang, tinh_diem_theo_nhom, tinh_thay_doi_hai_nam
+
+        Tra ve:
+            DataFrame dang rong (wide) gom cac cot ['ref_area', 'ma_vung',
+            'ma_thu_nhap', 'diem_<nam_dau>', 'diem_<nam_cuoi>', 'thay_doi'],
+            trong do 'thay_doi' = diem_<nam_cuoi> - diem_<nam_dau>.
+        """
+        df_loc_nguon = self.chon_nguon_dai_dien(self.df)
+        nam_dau, nam_cuoi = self.lay_nam_dau_cuoi(df_loc_nguon, self.cau_hinh)
+        df_can_bang = self.tap_can_bang(df_loc_nguon, self.cau_hinh)
+
+        cot_dinh_danh = ["ref_area", "ma_vung", "ma_thu_nhap"]
+        cot_ket_qua = [*cot_dinh_danh, f"diem_{nam_dau}", f"diem_{nam_cuoi}", "thay_doi"]
+
+        dieu_kien = df_can_bang["time"].isin([nam_dau, nam_cuoi]) & (
+            df_can_bang["sex"].isin(["SEX_T"])
+        )
+        df_loc = df_can_bang[dieu_kien]
+        if df_loc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        diem_theo_nam = self.tinh_diem_theo_nhom(df_loc, [*cot_dinh_danh, "time"])
+        return self.tinh_thay_doi_hai_nam(
+            diem_theo_nam, cot_dinh_danh, nam_dau, nam_cuoi
+        )
+
+
+    def chenh_lech_gioi(self) -> pd.DataFrame:
+        """Tinh diem phoi nhiem AI theo tung gioi tinh (SEX_F, SEX_M) va chenh lech nu - nam.
+
+        Chi su dung hai nhan SEX_F va SEX_M (loai bo SEX_T de tranh dem lap).
+
+        Tra ve:
+            DataFrame gom cac cot ['ref_area', 'ma_vung', 'ma_thu_nhap', 'time',
+            'diem_SEX_F', 'diem_SEX_M', 'chenh_lech'] voi chenh_lech = diem_SEX_F - diem_SEX_M.
+        """
+        df_loc_nguon = self.chon_nguon_dai_dien(self.df)
+        df_can_bang = self.tap_can_bang(df_loc_nguon, self.cau_hinh)
+
+        cot_dinh_danh = ["ref_area", "ma_vung", "ma_thu_nhap", "time"]
+        cot_ket_qua = [*cot_dinh_danh, "diem_SEX_F", "diem_SEX_M", "chenh_lech"]
+        df_loc = df_can_bang[df_can_bang["sex"].isin(["SEX_F", "SEX_M"])]
+        if df_loc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        diem_theo_gioi = self.tinh_diem_theo_nhom(df_loc, [*cot_dinh_danh, "sex"])
+        bang_rong = diem_theo_gioi.pivot(
+            index=cot_dinh_danh,
+            columns="sex",
+            values="diem",
+        ).reset_index()
+        bang_rong.columns.name = None
+
+        # Phong truong hop du lieu chi co 1 gioi tinh duy nhat sau khi loc
+        if "SEX_F" not in bang_rong.columns or "SEX_M" not in bang_rong.columns:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_rong = bang_rong.rename(
+            columns={"SEX_F": "diem_SEX_F", "SEX_M": "diem_SEX_M"}
+        )
+        bang_rong = bang_rong.dropna(subset=["diem_SEX_F", "diem_SEX_M"]).copy()
+        bang_rong["chenh_lech"] = bang_rong["diem_SEX_F"] - bang_rong["diem_SEX_M"]
+
+        return bang_rong[cot_ket_qua].reset_index(drop=True)
+
+
+    def theo_nhom_thu_nhap(self) -> pd.DataFrame:
+        """Tong hop diem phoi nhiem AI va muc thay doi trung binh theo nhom thu nhap.
+
+        Tra ve:
+            DataFrame gom cac cot ['ma_thu_nhap', 'so_nuoc', 'diem_<dau>_tb',
+            'diem_<cuoi>_tb', 'thay_doi_tb'], sap xep giam dan theo 'thay_doi_tb'.
+        """
+        df_nuoc = self.thay_doi_theo_nuoc()
+        col_dau, col_cuoi = df_nuoc.columns[3], df_nuoc.columns[4] # lay tra cot diem nam dau va nam cuoi (vd diem_2022, diem_2025)
+        cot_ket_qua = [
+            "ma_thu_nhap", "so_nuoc",
+            f"{col_dau}_tb", f"{col_cuoi}_tb", "thay_doi_tb",
+        ]
+
+        if df_nuoc.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        return (
+            df_nuoc.groupby("ma_thu_nhap", as_index=False)
+            .agg(
+                so_nuoc=("ref_area", "count"),
+                **{
+                    f"{col_dau}_tb": (col_dau, "mean"),
+                    f"{col_cuoi}_tb": (col_cuoi, "mean"),
+                },
+                thay_doi_tb=("thay_doi", "mean"),
+            )
+            .sort_values("thay_doi_tb", ascending=False)
+            .reset_index(drop=True)
+        )
+
+    @staticmethod
+    def tong_hop_theo_nghe(df: pd.DataFrame) -> pd.DataFrame:
+        """Gom tong viec lam va tinh ty le dong gop phoi nhiem AI theo tung ma nghe isco2.
+
+        Tham so:
+            df: Bang du lieu da loc lat cat can phan tich (co 'isco2', 'obs_value',
+                'diem_phoi_nhiem_isco2' va tuy chon cot ten nghe).
+
+        Tra ve:
+            DataFrame gom cac cot ['isco2', (ten nghe neu co), 'diem_phoi_nhiem_isco2',
+            'tong_viec_lam', 'ty_le_dong_gop'].
+
+        Ngoai le:
+        """
+        cot_nghe = [c for c in ["isco2", "ten_nghe", "ten_isco2"] if c in df.columns]
+        if not cot_nghe:
+            cot_nghe = ["isco2"]
+        cot_ket_qua = [*cot_nghe, "diem_phoi_nhiem_isco2", "tong_viec_lam", "ty_le_dong_gop"]
+
+        df_sach = df.dropna(subset=["obs_value", "diem_phoi_nhiem_isco2"])
+        if df_sach.empty:
+            return pd.DataFrame(columns=cot_ket_qua)
+
+        bang_nghe = df_sach.groupby(cot_nghe, as_index=False).agg(
+            diem_phoi_nhiem_isco2=("diem_phoi_nhiem_isco2", "first"),
+            tong_viec_lam=("obs_value", "sum"),
+        )
+        tich_phoi_nhiem = bang_nghe["diem_phoi_nhiem_isco2"] * bang_nghe["tong_viec_lam"]
+        tong_phoi_nhiem = tich_phoi_nhiem.sum()
+        bang_nghe["ty_le_dong_gop"] = (
+            tich_phoi_nhiem / tong_phoi_nhiem if tong_phoi_nhiem > 0 else 0.0
+        )
+
+        return bang_nghe[cot_ket_qua]
+
+
+    @staticmethod
+    def lay_top_theo_cot(df: pd.DataFrame, cot_sap_xep: list[str], top_n: int) -> pd.DataFrame:
+        """Sap xep giam dan theo danh sach cot uu tien va cat lay top_n dong dau.
+
+        Tham so:
+            df: Bang du lieu can xep hang.
+            cot_sap_xep: Danh sach ten cot sap xep giam dan (cot truoc uu tien hon cot sau).
+            top_n: So luong dong dung dau can lay.
+
+        Tra ve:
+            DataFrame gom toi da top_n dong da danh lai chi so tu 0.
+
+        Ngoai le:
+        """
+        return (
+            df.sort_values(
+                by=cot_sap_xep,
+                ascending=[False] * len(cot_sap_xep),
+            )
+            .head(top_n)
+            .reset_index(drop=True)
+        )
+
+
+    def top_nghe(self, nam: int | None = None, top_n: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Xep hang top nghe nghiep theo diem ky thuat va theo ty le dong gop phoi nhiem AI.
+        Co goi cac ham: chon_nguon_dai_dien, lay_nam_dau_cuoi, tap_can_bang,
+        tong_hop_theo_nghe, lay_top_theo_cot.
+
+        Tham so:
+            nam: Moc nam can phan tich (neu None se mac dinh lay nam_cuoi).
+            top_n: So luong nghe dung dau can lay (neu None se lay tu cau_hinh hoac mac dinh 10).
+
+        Tra ve:
+            Cap hai DataFrame (top_ky_thuat, top_dong_gop) sap xep giam dan doc lap.
+
+        Ngoai le:
+            ValueError: Khi nam khong ton tai trong tap can bang hoac top_n <= 0.
+        """
+        df_nguon = self.chon_nguon_dai_dien(self.df)
+        df_cb = self.tap_can_bang(df_nguon, self.cau_hinh)
+
+        if nam is None:
+            _, nam = self.lay_nam_dau_cuoi(df_nguon, self.cau_hinh)
+        if top_n is None:
+            top_n = int(self.cau_hinh.du_lieu["phan_tich"].get("top_n", 10)) if self.cau_hinh is not None else 10
+
+        if top_n <= 0:
+            raise ValueError("top_n phai lon hon 0.")
+        if nam not in df_cb["time"].unique():
+            raise ValueError(f"Nam {nam} khong ton tai trong tap can bang.")
+
+        df_nam = df_cb[(df_cb["time"] == nam) & (df_cb["sex"] == "SEX_T")]
+        bang_nghe = self.tong_hop_theo_nghe(df_nam)
+
+        top_ky_thuat = self.lay_top_theo_cot(
+            bang_nghe, ["diem_phoi_nhiem_isco2", "tong_viec_lam"], top_n
+        )
+        top_dong_gop = self.lay_top_theo_cot(
+            bang_nghe, ["ty_le_dong_gop", "diem_phoi_nhiem_isco2"], top_n
+        )
+
+        return top_ky_thuat, top_dong_gop
+
+
+    def __len__(self):
+        return self.df.shape[0]
+
+
+    def __repr__(self):
+        so_dong = len(self)
+        so_nuoc = self.df["ref_area"].nunique(dropna=True)
+        return f"{type(self).__name__}({so_dong} dong, {so_nuoc} nuoc)"
+
+
+def tong_hop(
+    df: pd.DataFrame,
+    theo: str | list[str],
+    cot_gia_tri: str = "diem_phoi_nhiem_isco2",
+) -> pd.DataFrame:
+    """Gom nhom du lieu theo cac cot chi dinh va tinh bang thong ke mo ta.
+
+    Tham so:
+        df: Bang du lieu dau vao can tong hop.
+        theo: Ten mot cot hoac danh sach ten cac cot dung de gom nhom.
+        cot_gia_tri: Ten cot so dung de tinh cac chi so thong ke mo ta
+            (mac dinh la 'diem_phoi_nhiem_isco2').
+
+    Tra ve:
+        DataFrame phang voi moi dong la mot nhom duy nhat, gom cac cot trong 'theo'
+        va 7 cot thong ke: ['so_quan_sat', 'tong', 'trung_binh', 'do_lech_chuan',
+        'nho_nhat', 'lon_nhat'].
+
+    Ngoai le:
+        ValueError: Khi danh sach cot phan nhom 'theo' bi rong.
+        KeyError: Khi bat ky cot nao trong 'theo' hoac 'cot_gia_tri' khong ton tai trong df.
+    """
+    ds_theo = [theo] if isinstance(theo, str) else list(theo)
+    if not ds_theo:
+        raise ValueError("Danh sach cot phan nhom 'theo' khong duoc rong.")
+    cot_thieu = [c for c in [*ds_theo, cot_gia_tri] if c not in df.columns]
+    if cot_thieu:
+        raise ThieuCotError
+
+    cot_thong_ke = ["so_quan_sat", "tong", "trung_binh",
+        "do_lech_chuan", "nho_nhat", "lon_nhat"]
+    cot_ket_qua = [*ds_theo, *cot_thong_ke]
+    if df.empty:
+        return pd.DataFrame(columns=cot_ket_qua)
+
+    ket_qua = (
+        df.groupby(ds_theo, as_index=False, dropna=False)
+        .agg(
+            so_quan_sat=(cot_gia_tri, "count"),
+            tong=(cot_gia_tri, "sum"),
+            trung_binh=(cot_gia_tri, "mean"),
+            do_lech_chuan=(cot_gia_tri, "std"),
+            nho_nhat=(cot_gia_tri, "min"),
+            lon_nhat=(cot_gia_tri, "max"),
+        )
+        .reset_index(drop=True)
+    )
+
+    return ket_qua[cot_ket_qua]
+
+
+def tra_loi_cau_hoi(df: pd.DataFrame, cau_hinh: CauHinhDuAn | None = None) -> dict[str, int | float | str]:
+    """Tong hop cac chi so ket luan chinh cua du an thanh tu dien phang.
+    Khoi tao PhanTichPhoiNhiem va goi cac phuong thuc phan tich de dam bao
+    so lieu dong nhat giua ma nguon, bao cao va slide.
+
+    Tham so:
+        df: Bang du lieu dau vao da chuan hoa.
+        cau_hinh: Doi tuong CauHinhDuAn chua cau hinh moc nam va top_n.
+
+    Tra ve:
+        Tu dien gom cac khoa kieu nguyen thuy (int, float, str):
+        'so_nuoc', 'thay_doi_tb', 'chenh_lech_gioi_tb',
+        'nhom_thu_nhap_tang_manh', 'muc_tang_nhom_thu_nhap',
+        'nghe_diem_cao_nhat', 'nghe_dong_gop_lon_nhat'.
+
+    Ngoai le:
+    """
+    pt = PhanTichPhoiNhiem(df, cau_hinh)
+
+    # 1. Quy mo mau va thay doi trung binh cap quoc gia
+    df_nuoc = pt.thay_doi_theo_nuoc()
+    so_nuoc = int(len(df_nuoc))
+    thay_doi_tb = (
+        round(float(df_nuoc["thay_doi"].mean()), 4)
+        if not df_nuoc.empty else 0.0
+    )
+
+    # 2. Chenh lech gioi tinh (Nu - Nam) trung binh tai nam moi nhat
+    df_gioi = pt.chenh_lech_gioi()
+    if not df_gioi.empty:
+        df_gioi_cuoi = df_gioi[df_gioi["time"] == df_gioi["time"].max()]
+        chenh_lech_gioi_tb = round(float(df_gioi_cuoi["chenh_lech"].mean()), 4)
+    else:
+        chenh_lech_gioi_tb = 0.0
+
+    # 3. Nhom thu nhập co muc tang trung binh cao nhat (da sap xep giam dan)
+    df_thu_nhap = pt.theo_nhom_thu_nhap()
+    if not df_thu_nhap.empty:
+        nhom_thu_nhap_tang_manh = str(df_thu_nhap.iloc[0]["ma_thu_nhap"])
+        muc_tang_nhom_thu_nhap = round(float(df_thu_nhap.iloc[0]["thay_doi_tb"]), 4)
+    else:
+        nhom_thu_nhap_tang_manh = "N/A"
+        muc_tang_nhom_thu_nhap = 0.0
+
+    # 4. Nghe dan dau theo diem ky thuat va theo ty le dong gop
+    if not df_nuoc.empty:
+        top_kt, top_dg = pt.top_nghe(top_n=1)
+        nghe_diem_cao_nhat = (
+            str(top_kt.iloc[0]["isco2"]) if not top_kt.empty else "N/A"
+        )
+        nghe_dong_gop_lon_nhat = (
+            str(top_dg.iloc[0]["isco2"]) if not top_dg.empty else "N/A"
+        )
+    else:
+        nghe_diem_cao_nhat = "N/A"
+        nghe_dong_gop_lon_nhat = "N/A"
+
+    return {
+        "so_nuoc": so_nuoc,
+        "thay_doi_tb": thay_doi_tb,
+        "chenh_lech_gioi_tb": chenh_lech_gioi_tb,
+        "nhom_thu_nhap_tang_manh": nhom_thu_nhap_tang_manh,
+        "muc_tang_nhom_thu_nhap": muc_tang_nhom_thu_nhap,
+        "nghe_diem_cao_nhat": nghe_diem_cao_nhat,
+        "nghe_dong_gop_lon_nhat": nghe_dong_gop_lon_nhat,
+    }
