@@ -193,29 +193,30 @@ class TrucQuanPhoiNhiem:
 
 
     def ve_chenh_lech_gioi(self, thu_muc_ra: Path) -> Path:
-        """Ve bieu do duong chenh lech phoi nhiem AI Nu tru Nam qua cac nam.
+        """Ve bieu do 2 duong diem phoi nhiem AI cua Nam va Nu qua cac nam.
 
         Tham so:
             thu_muc_ra: Thu muc luu tep anh PNG dau ra.
 
         Tra ve:
-            Duong dan Path toi tep PNG da luu ('chenh_lech_gioi.png').
+            Duong dan Path toi tep PNG da luu ('phoi_nhiem_nam_nu.png').
 
         Ngoai le:
             ValueError: Khi bang chenh lech gioi rong sau khi loc NaN.
         """
         import matplotlib.pyplot as plt
-        from matplotlib.ticker import MaxNLocator
 
-        df_gioi = self.phan_tich.chenh_lech_gioi().dropna(subset=["time", "chenh_lech"])
+        cot_nam = "diem_SEX_M"
+        cot_nu = "diem_SEX_F"
+
+        df_gioi = self.phan_tich.chenh_lech_gioi().dropna(subset=["time", cot_nam, cot_nu])
         if df_gioi.empty:
-            raise ValueError("Khong co du lieu chenh lech gioi de ve bieu do.")
+            raise ValueError("Khong co du lieu Nam/Nu de ve bieu do.")
 
-        bang_nam = df_gioi.groupby("time", as_index=False)["chenh_lech"].agg(trung_binh="mean", trung_vi="median")
-        bang_nam = bang_nam.sort_values("time")
-        nam = bang_nam["time"]
-        tb = bang_nam["trung_binh"]
-        tv = bang_nam["trung_vi"]
+        bang_nam = df_gioi.groupby("time", as_index=False)[[cot_nam, cot_nu]].mean().sort_values("time")
+        nam = bang_nam["time"].astype(int)
+        diem_nam = bang_nam[cot_nam]
+        diem_nu = bang_nam[cot_nu]
 
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
@@ -224,33 +225,41 @@ class TrucQuanPhoiNhiem:
         nam_dau = int(nam.min())
         nam_cuoi = int(nam.max())
         if nam_dau == nam_cuoi:
-            tieu_de = f"Chênh lệch phơi nhiễm AI (Nữ - Nam), năm {nam_dau}"
+            tieu_de = f"Điểm phơi nhiễm AI trung bình của Nam và Nữ ({nam_dau})"
         else:
-            tieu_de = f"Chênh lệch phơi nhiễm AI (Nữ - Nam), {nam_dau}-{nam_cuoi}"
+            tieu_de = f"Điểm phơi nhiễm AI trung bình của Nam và Nữ ({nam_dau}-{nam_cuoi})"
 
         fig, ax = plt.subplots(figsize=(8, 5))
         try:
-            ax.axhline(0.0, color="#374151", linewidth=1.2, linestyle=":", label="Cân bằng giới (0)")
-            ax.plot(nam, tb, marker="o", linewidth=2.0, color="#7C3AED", clip_on=False, label="Trung bình")
-            ax.plot(nam, tv, marker="s", linewidth=1.8, linestyle="--", color="#059669", clip_on=False, label="Trung vị")
+            ax.plot(nam, diem_nu, marker="o", linewidth=2.0, color="#DC2626", label="Nữ")
+            ax.plot(nam, diem_nam, marker="s", linewidth=2.0, color="#2563EB", label="Nam")
 
-            y_min = min(0.0, float(tb.min()), float(tv.min()))
-            y_max = max(0.0, float(tb.max()), float(tv.max()))
-            dem = (y_max - y_min) * 0.2
+            for x, y_nu, y_nam in zip(nam, diem_nu, diem_nam):
+                if y_nu >= y_nam:
+                    ax.annotate(f"{y_nu:.4f}", (x, y_nu), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8, color="#DC2626")
+                    ax.annotate(f"{y_nam:.4f}", (x, y_nam), textcoords="offset points", xytext=(0, -13), ha="center", fontsize=8, color="#2563EB")
+                else:
+                    ax.annotate(f"{y_nu:.4f}", (x, y_nu), textcoords="offset points", xytext=(0, -13), ha="center", fontsize=8, color="#DC2626")
+                    ax.annotate(f"{y_nam:.4f}", (x, y_nam), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8, color="#2563EB")
+
+            y_min = min(float(diem_nam.min()), float(diem_nu.min()))
+            y_max = max(float(diem_nam.max()), float(diem_nu.max()))
+            dem = (y_max - y_min) * 0.25
             if dem == 0:
-                ax.set_ylim(-0.01, 0.01)
+                y_duoi = max(0.0, y_min - 0.01)
+                y_tren = y_max + 0.01
             else:
-                if y_min < 0:
-                    y_min -= dem
-                if y_max > 0:
-                    y_max += dem
-                ax.set_ylim(y_min, y_max)
+                y_duoi = max(0.0, y_min - dem)
+                y_tren = y_max + dem
+            ax.set_ylim(y_duoi, y_tren)
 
-            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+            nhan_y = "Điểm phơi nhiễm AI TB"
+            ax.set_xticks(nam)
             ax.set_xlabel("Năm (mốc thời gian)")
-            ax.set_ylabel("Chênh lệch Nữ - Nam (điểm, thang 0-1)")
+            ax.set_ylabel(nhan_y)
             ax.set_title(tieu_de)
             ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.set_axisbelow(True)
             ax.legend()
 
             fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
