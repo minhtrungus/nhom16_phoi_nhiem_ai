@@ -121,6 +121,77 @@ class TrucQuanPhoiNhiem:
         return duong_dan
 
 
+    def ve_diem_theo_nhom_tn_theo_nam(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do duong diem phoi nhiem AI tung nam cua 4 nhom thu nhap.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('diem_theo_nhom_tn_theo_nam.png').
+
+        Ngoai le:
+            ValueError: Khi khong co du lieu hop le de ve bieu do.
+        """
+        import matplotlib.pyplot as plt
+
+        df = self.phan_tich.df
+        ds_nuoc = self.phan_tich.thay_doi_theo_nuoc()["ref_area"]
+        dieu_kien = (df["sex"] == "SEX_T") & df["ref_area"].isin(ds_nuoc)
+        df_loc = df[dieu_kien].dropna(subset=["ref_area", "ma_thu_nhap", "time", "obs_value", "diem_phoi_nhiem_isco2"])
+        if df_loc.empty:
+            raise ValueError("Khong co du lieu diem theo nam cho cac nhom thu nhap.")
+
+        bang_nuoc = PhanTichPhoiNhiem.tinh_diem_theo_nhom(df_loc, ["ref_area", "ma_thu_nhap", "time"])
+        bang_nam = bang_nuoc.groupby(["ma_thu_nhap", "time"], as_index=False)["diem"].mean()
+        bang_nam = bang_nam.dropna(subset=["diem"]).sort_values(["ma_thu_nhap", "time"])
+        if bang_nam.empty:
+            raise ValueError("Khong tinh duoc diem trung binh theo nam cho cac nhom thu nhap.")
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "diem_theo_nhom_tn_theo_nam.png"
+
+        fig, ax = plt.subplots(figsize=(9, 5))
+        try:
+            bang_mau = {"HIC": "#2563EB", "UMC": "#059669", "LMC": "#D97706", "LIC": "#DC2626"}
+            for ma, nhom in bang_nam.groupby("ma_thu_nhap"):
+                ma_str = str(ma)
+                mau = bang_mau.get(ma_str, "#6B7280")
+                ax.plot(nhom["time"].astype(int), nhom["diem"], marker="o", linewidth=2.0, color=mau, label=ma_str)
+
+            y_min = float(bang_nam["diem"].min())
+            y_max = float(bang_nam["diem"].max())
+            dem = (y_max - y_min) * 0.15
+            if dem == 0:
+                y_duoi = max(0.0, y_min - 0.01)
+                y_tren = y_max + 0.01
+            else:
+                y_duoi = max(0.0, y_min - dem)
+                y_tren = y_max + dem
+            ax.set_ylim(y_duoi, y_tren)
+
+            if y_duoi > 0:
+                nhan_y = "Điểm phơi nhiễm AI TB"
+            else:
+                nhan_y = "Điểm phơi nhiễm AI TB"
+
+            ds_nam = sorted(bang_nam["time"].astype(int).unique())
+            ax.set_xticks(ds_nam)
+            ax.set_xlabel("Năm")
+            ax.set_ylabel(nhan_y)
+            ax.set_title("Điểm phơi nhiễm AI trung bình từng năm theo 4 nhóm thu nhập")
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.set_axisbelow(True)
+            ax.legend(title="Nhóm thu nhập")
+
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+
+
     def ve_chenh_lech_gioi(self, thu_muc_ra: Path) -> Path:
         """Ve bieu do duong chenh lech phoi nhiem AI Nu tru Nam qua cac nam.
 
@@ -289,9 +360,11 @@ def main():
     path_tn = tq.ve_nhom_thu_nhap(thu_muc_ra)
     path_gioi = tq.ve_chenh_lech_gioi(thu_muc_ra)
     path_top = tq.ve_top_nghe(thu_muc_ra)
+    path_1 = tq.ve_diem_theo_nhom_tn_theo_nam(thu_muc_ra)
     print("Da luu bieu do thu nhap:", path_tn)
     print("Da luu bieu do gioi:", path_gioi)
     print("Da luu bieu do top nghe:", path_top)
+    print("Da luu bieu do theo nhom thu nhap theo nam:", path_1)
 
 
 if __name__ == "__main__":
