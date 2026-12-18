@@ -201,6 +201,7 @@ class TrucQuanPhoiNhiem:
         Ngoai le:
             ValueError: Khi mot trong hai bang top nghe rong sau khi loc NaN.
         """
+        import textwrap
         import matplotlib.pyplot as plt
 
         top_diem, top_dg = self.phan_tich.top_nghe(top_n=top_n)
@@ -212,14 +213,18 @@ class TrucQuanPhoiNhiem:
         if df_diem.empty or df_dg.empty:
             raise ValueError("Khong co du lieu top nghe de ve bieu do.")
 
+        nhan_diem = [textwrap.fill(ten, width=25) for ten in df_diem["Title"].astype(str)] # goi Title trong 1 khoang de khong qua dai
+        nhan_dg = [textwrap.fill(ten, width=25) for ten in df_dg["Title"].astype(str)]
+
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
         duong_dan = thu_muc / "top_nghe.png"
 
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 12), constrained_layout=True)
+        fig.get_layout_engine().set(hspace=0.15) # giu khoang cach giua 2 bieu do
         try:
             # Hinh 1: theo diem phoi nhiem ky thuat
-            cot1 = ax1.barh(df_diem["Title"].astype(str), df_diem[cot_diem], color="#2563EB",) # bo  label="Điểm phơi nhiễm AI"
+            cot1 = ax1.barh(nhan_diem, df_diem[cot_diem], color="#2563EB")
             ax1.bar_label(cot1, fmt="%.4f", padding=3, fontsize=9)
             x1_max = float(df_diem[cot_diem].max())
             if x1_max == 0:
@@ -229,28 +234,27 @@ class TrucQuanPhoiNhiem:
             ax1.set_xlabel("Điểm phơi nhiễm AI (điểm, thang 0-1)")
             ax1.set_ylabel("Nhóm nghề")
             ax1.set_title(f"Top {len(df_diem)} nghề theo điểm kỹ thuật")
+            ax1.tick_params(axis="y", labelsize=9) # dan nhan vach chia tren truc
             ax1.grid(axis="x", linestyle="--", alpha=0.4)
-            ax1.set_axisbelow(True)
-            # ax1.legend()
+            ax1.set_axisbelow(True) # bring behind cac axis
 
             # Hinh 2: theo dong gop thuc te
-            gia_tri_dg = df_dg["ty_le_dong_gop"] * 100
-            cot2 = ax2.barh(df_dg["Title"].astype(str), gia_tri_dg, color="#059669", ) # label="Tỷ lệ đóng góp"
+            gia_tri_dg = df_dg[cot_dg] * 100
+            cot2 = ax2.barh(nhan_dg, gia_tri_dg, color="#059669")
             ax2.bar_label(cot2, fmt="%.2f%%", padding=3, fontsize=9)
             x2_max = float(gia_tri_dg.max())
             if x2_max == 0:
-                ax2.set_xlim(0.0, 0.1)
+                ax2.set_xlim(0.0, 1.0)
             else:
                 ax2.set_xlim(0.0, x2_max * 1.2)
-            ax2.set_xlabel("Tỷ lệ đóng góp")
-            ax2.set_ylabel("Nhóm nghề (mã ISCO-08 2 chữ số)")
+            ax2.set_xlabel("Tỷ lệ đóng góp (%)")
+            ax2.set_ylabel("Nhóm nghề")
             ax2.set_title(f"Top {len(df_dg)} nghề theo đóng góp thực tế")
+            ax2.tick_params(axis="y", labelsize=9)
             ax2.grid(axis="x", linestyle="--", alpha=0.4)
             ax2.set_axisbelow(True)
-            # ax2.legend()
 
             fig.suptitle("So sánh top nhóm nghề chịu tác động của AI", fontsize=13)
-            fig.tight_layout(rect=[0, 0, 1, 0.94])
             fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
         finally:
             plt.close(fig)
