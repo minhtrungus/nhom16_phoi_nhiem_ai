@@ -342,11 +342,37 @@ class TrucQuanPhoiNhiem:
         return duong_dan
 
 
+    def ve_tat_ca(self, thu_muc_ra: str | Path) -> list[Path]:
+        """Ve va luu tat ca cac bieu do cua du an.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu cac tep anh PNG dau ra.
+
+        Tra ve:
+            Danh sach duong dan Path toi cac tep PNG da luu.
+
+        Ngoai le:
+            ValueError: Khi mot trong cac bang du lieu bieu do bi rong.
+        """
+        import matplotlib
+        matplotlib.use("Agg")
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+
+        duong_dan_1 = self.ve_nhom_thu_nhap(thu_muc)
+        duong_dan_2 = self.ve_diem_theo_nhom_tn_theo_nam(thu_muc)
+        duong_dan_3 = self.ve_chenh_lech_gioi(thu_muc)
+        duong_dan_4 = self.ve_top_nghe(thu_muc)
+
+        return [duong_dan_1, duong_dan_2, duong_dan_3, duong_dan_4]
+
 
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu các biểu đồ."""
-    raise NotImplementedError
-
+    phan_tich = PhanTichPhoiNhiem(df)
+    truc_quan = TrucQuanPhoiNhiem(phan_tich)
+    return truc_quan.ve_tat_ca(thu_muc_ra)
 
 
 def main():
@@ -362,18 +388,13 @@ def main():
     df_noi = pd.read_csv(path_data)
     print(df_noi.head())
 
-    pt = PhanTichPhoiNhiem(df_noi, cau_hinh)
-    tq = TrucQuanPhoiNhiem(pt)
-    print("DPI:", tq.dpi)
+    # pt = PhanTichPhoiNhiem(df_noi, cau_hinh)
+    # tq = TrucQuanPhoiNhiem(pt)
+    # print("DPI:", tq.dpi)
 
-    path_tn = tq.ve_nhom_thu_nhap(thu_muc_ra)
-    path_gioi = tq.ve_chenh_lech_gioi(thu_muc_ra)
-    path_top = tq.ve_top_nghe(thu_muc_ra)
-    path_1 = tq.ve_diem_theo_nhom_tn_theo_nam(thu_muc_ra)
-    print("Da luu bieu do thu nhap:", path_tn)
-    print("Da luu bieu do gioi:", path_gioi)
-    print("Da luu bieu do top nghe:", path_top)
-    print("Da luu bieu do theo nhom thu nhap theo nam:", path_1)
+    ket_qua = ve_bieu_do(df_noi, thu_muc_ra)
+    for p in ket_qua:
+        print("Da ve ", p)
 
 
 if __name__ == "__main__":
