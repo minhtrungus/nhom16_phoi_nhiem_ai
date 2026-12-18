@@ -357,7 +357,7 @@ class PhanTichPhoiNhiem:
 
         Ngoai le:
         """
-        cot_nghe = [c for c in ["isco2", "ten_nghe", "ten_isco2"] if c in df.columns]
+        cot_nghe = [c for c in ["isco2", "Title"] if c in df.columns]
         if not cot_nghe:
             cot_nghe = ["isco2"]
         cot_ket_qua = [*cot_nghe, "diem_phoi_nhiem_isco2", "tong_viec_lam", "ty_le_dong_gop"]

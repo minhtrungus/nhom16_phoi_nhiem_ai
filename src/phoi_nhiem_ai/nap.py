@@ -150,14 +150,14 @@ class NguonDiemPhoiNhiem(NguonDuLieu):
 
         self.kiem_tra_cot(df, cau_hinh["cot_bat_buoc"]["diem_phoi_nhiem"])
 
-        # 1. Nhóm theo nghề mỗi nghề thì lấy trung bình mean_score
-        theo_nghe = df.groupby(df["ISCO_08"], as_index=False)["mean_score_2025"].mean()
+        # 1. Nhóm theo mã nghề cấp 4, giữ điểm TB và Title
+        theo_nghe = df.groupby("ISCO_08", as_index=False).agg(mean_score_2025=("mean_score_2025", "mean"), Title=("Title", "first"))
 
-        # 2.Đỏi tên thành diem_phoi_nhiem_isco2 và chuẩn hóa mã lên nghề cấp 2
+        # 2. Chuẩn hóa lên mã cấp 2, tính điểm TB và giữ Title
         theo_nghe["isco2"] = theo_nghe["ISCO_08"].str.strip().str.zfill(4).str[:2]
-        ket_qua = theo_nghe.groupby("isco2", as_index=False)["mean_score_2025"].mean()
-
-        ket_qua = ket_qua.rename(columns={"mean_score_2025": "diem_phoi_nhiem_isco2"})
+        ket_qua = theo_nghe.groupby("isco2", as_index=False).agg(
+            diem_phoi_nhiem_isco2=("mean_score_2025", "mean"),
+            Title=("Title", "first"))
         return ket_qua
 
     def _doc_xlsx(self) -> pd.DataFrame:

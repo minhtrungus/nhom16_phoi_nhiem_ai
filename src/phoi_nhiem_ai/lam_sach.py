@@ -72,6 +72,7 @@ class BoNoiDuLieu:
                 "source",
                 "sex",
                 "isco2",
+                "Title",
                 "time",
                 "obs_value",
                 "diem_phoi_nhiem_isco2",
