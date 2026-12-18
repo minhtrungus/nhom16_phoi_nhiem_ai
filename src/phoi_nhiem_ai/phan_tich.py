@@ -357,7 +357,7 @@ class PhanTichPhoiNhiem:
 
         Ngoai le:
         """
-        cot_nghe = [c for c in ["isco2", "ten_nghe", "ten_isco2"] if c in df.columns]
+        cot_nghe = [c for c in ["isco2", "Title"] if c in df.columns]
         if not cot_nghe:
             cot_nghe = ["isco2"]
         cot_ket_qua = [*cot_nghe, "diem_phoi_nhiem_isco2", "tong_viec_lam", "ty_le_dong_gop"]
@@ -424,7 +424,7 @@ class PhanTichPhoiNhiem:
         if nam is None:
             _, nam = self.lay_nam_dau_cuoi(df_nguon, self.cau_hinh)
         if top_n is None:
-            top_n = int(self.cau_hinh.du_lieu["phan_tich"].get("top_n", 10)) if self.cau_hinh is not None else 10
+            top_n = int(self.cau_hinh.du_lieu["phan_tich"].get("top_n", 7)) if self.cau_hinh is not None else 7
 
         if top_n <= 0:
             raise ValueError("top_n phai lon hon 0.")
