@@ -526,6 +526,40 @@ class PhanTichPhoiNhiem:
         return ket_qua.sort_values([cot_nhom, "time"]).reset_index(drop=True)
 
 
+    def co_cau_gioi_theo_nghe(self, top_n: int = 10) -> pd.DataFrame:
+        """Tinh ty trong lao dong Nam/Nu (%) va chon top_n nghe tao chenh lech phoi nhiem lon nhat."""
+        df_nguon = self.chon_nguon_dai_dien(self.df)
+        df_cb = self.tap_can_bang(df_nguon, self.cau_hinh)
+        _, nam_cuoi = self.lay_nam_dau_cuoi(df_cb, self.cau_hinh)
+
+        cot_can = ["ref_area", "isco2", "Title", "obs_value", "diem_phoi_nhiem_isco2"]
+        dieu_kien = (df_cb["time"] == nam_cuoi) & df_cb["sex"].isin(["SEX_F", "SEX_M"])
+        df_nam = df_cb[dieu_kien].dropna(subset=cot_can).copy()
+
+        so_gioi = df_nam.groupby("ref_area")["sex"].nunique()
+        nuoc_du = so_gioi[so_gioi == 2].index
+        df_nam = df_nam[df_nam["ref_area"].isin(nuoc_du)]
+        if df_nam.empty:
+            raise ValueError(f"Khong co du lieu Nam/Nu hop le o nam {nam_cuoi}.")
+
+        gom = df_nam.groupby(["isco2", "sex"], as_index=False)["obs_value"].sum()
+        bang = gom.pivot(index="isco2", columns="sex", values="obs_value").fillna(0.0)
+        bang["ty_trong_nu"] = bang["SEX_F"] / float(bang["SEX_F"].sum()) * 100.0
+        bang["ty_trong_nam"] = bang["SEX_M"] / float(bang["SEX_M"].sum()) * 100.0
+
+        thong_tin = df_nam.groupby("isco2", as_index=False).agg(Title=("Title", "first"), diem=("diem_phoi_nhiem_isco2", "mean"))
+        bang = bang.reset_index().merge(thong_tin, on="isco2", how="inner")
+        bang["lech_pct"] = bang["ty_trong_nu"] - bang["ty_trong_nam"] # lech diem phan tram, percentage point
+        bang["dong_gop"] = (bang["lech_pct"] / 100.0) * bang["diem"]
+        bang["nam"] = nam_cuoi
+        bang["so_nuoc"] = int(len(nuoc_du))
+
+        bang["abs_dong_gop"] = bang["dong_gop"].abs()
+        ket_qua = bang.sort_values("abs_dong_gop", ascending=False).head(top_n)
+        ket_qua = ket_qua.sort_values("lech_pct").drop(columns=["abs_dong_gop"])
+        return ket_qua.reset_index(drop=True)
+
+
     def __len__(self):
         return self.df.shape[0]
 
