@@ -342,6 +342,175 @@ class TrucQuanPhoiNhiem:
         return duong_dan
 
 
+    def ve_chuyen_dich_theo_diem_phoi_nhiem(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do duong % thay doi viec lam theo 3 tang diem phoi nhiem AI.
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('chuyen_dich_theo_diem_phoi_nhiem.png').
+
+        Ngoai le:
+            ValueError: Khi bang chuyen dich theo tang rong.
+        """
+        import matplotlib.pyplot as plt
+
+        bang = self.phan_tich.chuyen_dich_viec_lam("tang")
+        if bang.empty:
+            raise ValueError("Khong co du lieu chuyen dich theo diem phoi nhiem de ve.")
+
+        cac_nam = sorted(int(v) for v in bang["time"].unique())
+        nam_moc = cac_nam[0]
+        nam_ket = cac_nam[-1]
+        so_nuoc = int(bang["so_nuoc"].max())
+        so_nghe = int(bang.drop_duplicates("tang")["so_nghe"].sum())
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "chuyen_dich_theo_diem_phoi_nhiem.png"
+
+        bang_mau = {"Cao": "#DC2626", "Trung bình": "#D97706", "Thấp": "#059669"}
+        bang_marker = {"Cao": "o", "Trung bình": "s", "Thấp": "^"}
+
+        fig, ax = plt.subplots(figsize=(9.5, 5.5))
+        try:
+            ax.axhline(0.0, color="#374151", linewidth=1.0, linestyle="--", label=f"Mốc {nam_moc} (0%)")
+            for ten_tang in ["Cao", "Trung bình", "Thấp"]:
+                nhom = bang[bang["tang"] == ten_tang].sort_values("time")
+                if nhom.empty:
+                    continue
+                dau = nhom.iloc[0]
+                delta = float(nhom["chi_so"].iloc[-1])
+                nhan = f"{ten_tang} ({dau['diem_min']:.2f}-{dau['diem_max']:.2f}): {delta:+.1f}%"
+                ax.plot(nhom["time"].astype(int), nhom["chi_so"], marker=bang_marker[ten_tang], linewidth=2.2, color=bang_mau[ten_tang], label=nhan)
+
+            ax.set_ylim(-1, 12)
+            ax.margins(x=0.06, y=0.18)
+            ax.set_xticks(cac_nam)
+            ax.set_xlabel("Năm")
+            ax.set_ylabel(f"Thay đổi việc làm so với {nam_moc} (%)")
+            ax.set_title(f"Chuyển dịch việc làm theo 3 tầng phơi nhiễm AI, {nam_moc}-{nam_ket} (n={so_nuoc} nước, k={so_nghe} nghề)")
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.set_axisbelow(True)
+            ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, fontsize=8.5, frameon=True)
+
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+
+
+    def ve_chuyen_dich_theo_ma_thu_nhap(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do duong % thay doi viec lam theo nhom thu nhap World Bank.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('chuyen_dich_theo_ma_thu_nhap.png').
+
+        Ngoai le:
+            ValueError: Khi bang chuyen dich theo ma thu nhap rong.
+        """
+        import matplotlib.pyplot as plt
+
+        bang = self.phan_tich.chuyen_dich_viec_lam("ma_thu_nhap")
+        if bang.empty:
+            raise ValueError("Khong co du lieu chuyen dich theo ma thu nhap de ve.")
+
+        cac_nam = sorted(int(v) for v in bang["time"].unique())
+        nam_moc = cac_nam[0]
+        nam_ket = cac_nam[-1]
+        tong_nuoc = int(bang.drop_duplicates("ma_thu_nhap")["so_nuoc"].sum())
+
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / "chuyen_dich_theo_ma_thu_nhap.png"
+
+        bang_mau = {"HIC": "#2563EB", "UMC": "#059669", "LMC": "#D97706", "LIC": "#DC2626"}
+        bang_marker = {"HIC": "o", "UMC": "s", "LMC": "^", "LIC": "D"}
+        ds_ma = list(bang["ma_thu_nhap"].unique())
+        thu_tu = [m for m in ["HIC", "UMC", "LMC", "LIC"] if m in ds_ma] + sorted([m for m in ds_ma if m not in ["HIC", "UMC", "LMC", "LIC"]])
+
+        fig, ax = plt.subplots(figsize=(9.5, 5.5))
+        try:
+            ax.axhline(0.0, color="#374151", linewidth=1.0, linestyle="--", label=f"Mốc {nam_moc} (0%)")
+            for ma in thu_tu:
+                nhom = bang[bang["ma_thu_nhap"] == ma].sort_values("time")
+                if nhom.empty:
+                    continue
+                so_nuoc = int(nhom["so_nuoc"].iloc[0])
+                delta = float(nhom["chi_so"].iloc[-1])
+                mau = bang_mau.get(ma, "#6B7280")
+                ky_hieu = bang_marker.get(ma, "o")
+                nhan = f"{ma} ({so_nuoc} nước): {delta:+.1f}%"
+                ax.plot(nhom["time"].astype(int), nhom["chi_so"], marker=ky_hieu, linewidth=2.2, color=mau, label=nhan)
+
+            ax.margins(x=0.06, y=0.18)
+            ax.set_xticks(cac_nam)
+            ax.set_xlabel("Năm")
+            ax.set_ylabel(f"Thay đổi việc làm so với {nam_moc} (%)")
+            ax.set_title(f"Chuyển dịch việc làm theo nhóm thu nhập, {nam_moc}-{nam_ket} ({tong_nuoc} nước)")
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            ax.set_axisbelow(True)
+            ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, fontsize=8.5, frameon=True)
+
+            fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
+        finally:
+            plt.close(fig)
+
+        return duong_dan
+    
+
+    def ve_co_cau_gioi_theo_nghe(self, thu_muc_ra: Path) -> Path:
+        """Ve bieu do so sanh ty trong lao dong Nam va Nu trong 10 nghe.
+
+        Tham so:
+            thu_muc_ra: Thu muc luu tep anh PNG dau ra.
+
+        Tra ve:
+            Duong dan Path toi tep PNG da luu ('co_cau_gioi_theo_nghe.png').
+        """
+        import numpy as np, matplotlib.pyplot as plt
+        bang = self.phan_tich.co_cau_gioi_theo_nghe()
+        nam, so_nuoc = int(bang["nam"].iloc[0]), int(bang["so_nuoc"].iloc[0])
+        nhom = [(t, d, m) for t, d, m in [
+            ("Nữ cao hơn Nam", bang[bang["lech_pct"] >= 0], "#E11D48"),
+            ("Nam cao hơn Nữ", bang[bang["lech_pct"] < 0].iloc[::-1], "#2563EB"),
+        ] if not d.empty]
+
+        duong_dan = Path(thu_muc_ra) / "co_cau_gioi_theo_nghe.png"
+        duong_dan.parent.mkdir(parents=True, exist_ok=True)
+        x_max = float(bang[["ty_trong_nu", "ty_trong_nam"]].to_numpy().max()) * 1.15
+
+        fig, axes = plt.subplots(
+            len(nhom), 1, figsize=(10.5, 1.8 + 0.7 * len(bang)), sharex=True,
+            gridspec_kw={"height_ratios": [len(d) for _, d, _ in nhom], "hspace": 0.35},
+        )
+        axes = np.atleast_1d(axes)
+        for ax, (tieu_de, df, mau) in zip(axes, nhom):
+            y = np.arange(len(df))
+            b_nu = ax.barh(y + 0.18, df["ty_trong_nu"], height=0.35, color="#E11D48", alpha=0.88, label="Nữ (% trong tổng LĐ Nữ)")
+            b_nam = ax.barh(y - 0.18, df["ty_trong_nam"], height=0.35, color="#2563EB", alpha=0.85, label="Nam (% trong tổng LĐ Nam)")
+            for b, c in [(x, "#E11D48") for x in b_nu] + [(x, "#2563EB") for x in b_nam]:
+                ax.text(b.get_width() + x_max * 0.01, b.get_y() + b.get_height() / 2, f"{b.get_width():.1f}%", va="center", fontsize=8, color=c)
+            ax.set_yticks(y, [f"{str(r.Title).strip()} ({r.diem:.2f})" for r in df.itertuples()], fontsize=8.5)
+            ax.set_title(tieu_de, loc="left", fontsize=10, fontweight="bold", color=mau, pad=6)
+            ax.set(xlim=(0, x_max))
+            ax.grid(axis="x", linestyle="--", alpha=0.35)
+            ax.set_axisbelow(True)
+            ax.spines[["top", "right"]].set_visible(False)
+
+        axes[-1].set_xlabel("Tỷ trọng trong tổng việc làm của từng giới (%)")
+        fig.suptitle(f"Top {len(bang)} nghề tạo chênh lệch phơi nhiễm AI Nữ - Nam ({nam}, n={so_nuoc} nước)", fontweight="bold", y=0.98)
+        fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 0.93), ncol=2, frameon=False)
+        fig.subplots_adjust(left=0.38, right=0.97, top=0.85, bottom=0.09)
+        fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        return duong_dan
+    
+
     def ve_tat_ca(self, thu_muc_ra: str | Path) -> list[Path]:
         """Ve va luu tat ca cac bieu do cua du an.
 
@@ -364,9 +533,16 @@ class TrucQuanPhoiNhiem:
         duong_dan_2 = self.ve_diem_theo_nhom_tn_theo_nam(thu_muc)
         duong_dan_3 = self.ve_chenh_lech_gioi(thu_muc)
         duong_dan_4 = self.ve_top_nghe(thu_muc)
+        duong_dan_5 = self.ve_chuyen_dich_theo_diem_phoi_nhiem(thu_muc)
+        duong_dan_6 = self.ve_chuyen_dich_theo_ma_thu_nhap(thu_muc)
+        duong_dan_7 = self.ve_co_cau_gioi_theo_nghe(thu_muc)
 
-        return [duong_dan_1, duong_dan_2, duong_dan_3, duong_dan_4]
+        return [duong_dan_1, duong_dan_2, duong_dan_3,
+                duong_dan_4, duong_dan_5, duong_dan_6,
+                duong_dan_7]
 
+
+    
 
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu các biểu đồ."""
@@ -387,10 +563,6 @@ def main():
 
     df_noi = pd.read_csv(path_data)
     print(df_noi.head())
-
-    # pt = PhanTichPhoiNhiem(df_noi, cau_hinh)
-    # tq = TrucQuanPhoiNhiem(pt)
-    # print("DPI:", tq.dpi)
 
     ket_qua = ve_bieu_do(df_noi, thu_muc_ra)
     for p in ket_qua:

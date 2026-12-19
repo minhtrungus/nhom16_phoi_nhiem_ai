@@ -109,3 +109,50 @@ Chuyển từ bảng chi tiết theo nghề (*long format*) sang bảng tổng h
    * Từ bảng đã gom theo nghề, tính tích `diem × tong_viec_lam` rồi chia cho tổng để ra `ty_le_dong_gop`:
      $$\text{ty\_le\_dong\_gop}_i = \frac{\text{diem}_i \times \text{tong\_viec\_lam}_i}{\sum_{j} (\text{diem}_j \times \text{tong\_viec\_lam}_j)}$$
    * Tách làm hai luồng sắp xếp giảm dần độc lập (một bảng theo `diem_phoi_nhiem_isco2`, một bảng theo `ty_le_dong_gop`), lấy `top_n` dòng đầu (ví dụ `top_n=10`, có thể đọc từ `cau_hinh.yaml` nếu có) và trả về cặp 2 DataFrame riêng biệt.
+
+   ---
+
+# Cách tính của `co_cau_gioi_theo_nghe` và cách đọc biểu đồ `ve_co_cau_gioi_theo_nghe`
+
+## 1. Cách tính trong hàm `co_cau_gioi_theo_nghe`
+
+1. **Lọc dữ liệu năm cuối (`nam_cuoi`) cho đủ hai giới:**
+   - Chọn nguồn đại diện, tạo tập cân bằng và lấy năm cuối cùng (`nam_cuoi`).
+   - Giữ lại các dòng có giới tính là Nữ (`SEX_F`) hoặc Nam (`SEX_M`) và đầy đủ `ref_area`, `isco2`, `Title`, `obs_value`, `diem_phoi_nhiem_isco2`.
+   - Chỉ giữ các quốc gia (`ref_area`) có đủ cả 2 giới (`so_gioi == 2`) để phép so sánh Nữ – Nam cùng tập quốc gia (`so_nuoc`).
+
+2. **Tính tổng lao động và tỷ trọng theo từng giới:**
+   - Cộng `obs_value` theo `(isco2, sex)` rồi xoay bảng (`pivot`) thành 2 cột `SEX_F` và `SEX_M`.
+   - Tính tỷ trọng của mỗi nghề trong **tổng lao động của chính giới đó** trên toàn bộ các nghề:
+     $$\text{ty\_trong\_nu}_i = \frac{\text{SEX\_F}_i}{\sum_j \text{SEX\_F}_j} \times 100\%$$
+     $$\text{ty\_trong\_nam}_i = \frac{\text{SEX\_M}_i}{\sum_j \text{SEX\_M}_j} \times 100\%$$
+   - Lấy tên nghề đầu tiên (`Title`) và điểm phơi nhiễm AI trung bình (`diem`) theo từng mã `isco2`.
+
+3. **Tính độ chênh lệch và mức đóng góp vào khoảng cách phơi nhiễm AI:**
+   - Chênh lệch tỷ trọng (đơn vị: điểm phần trăm, *percentage point*):
+     $$\text{lech\_pct}_i = \text{ty\_trong\_nu}_i - \text{ty\_trong\_nam}_i$$
+   - Mức đóng góp của nghề $i$ vào chênh lệch điểm phơi nhiễm AI trung bình giữa Nữ và Nam:
+     $$\text{dong\_gop}_i = \frac{\text{lech\_pct}_i}{100} \times \text{diem}_i$$
+   - Cộng $\text{dong\_gop}_i$ qua **toàn bộ** các nghề sẽ đúng bằng hiệu điểm phơi nhiễm AI trung bình giữa Nữ và Nam:
+     $$\bar{E}_{\text{Nữ}} - \bar{E}_{\text{Nam}} = \sum_i \text{dong\_gop}_i$$
+
+4. **Chọn và sắp xếp top nghề:**
+   - Chọn `top_n` nghề (mặc định `10`) có giá trị tuyệt đối $|\text{dong\_gop}_i|$ lớn nhất.
+   - Sắp xếp tăng dần theo `lech_pct` (giá trị âm mạnh nhất ở đầu, giá trị dương lớn nhất ở cuối) trước khi trả về bảng.
+
+---
+
+## 2. Liên kết với biểu đồ của hàm `ve_co_cau_gioi_theo_nghe`
+
+- **Ý nghĩa từng cặp thanh ngang:**
+  - Mỗi nghề hiển thị `ty_trong_nu` (thanh đỏ) và `ty_trong_nam` (thanh xanh), cùng điểm phơi nhiễm AI `diem` trong ngoặc sau tên nghề.
+  - Ví dụ với *Domestic Cleaners and Helpers (0.12)*: **6.5%** nghĩa là trong 100 lao động Nữ nói chung (trên 37 nước) có 6.5 người làm nghề này; **1.2%** nghĩa là trong 100 lao động Nam nói chung có 1.2 người làm nghề này.
+
+- **Vì sao phần trăm không cộng lại bằng 100%?**
+  - **Cộng từng cặp Nữ + Nam không bằng 100%:** Mẫu số là *tổng lao động của từng giới trên toàn bộ các nghề* (`SEX_F.sum()` và `SEX_M.sum()`), không phải tổng số người làm riêng nghề đó (`SEX_F + SEX_M`).
+  - **Cộng riêng toàn bộ thanh đỏ (hoặc xanh) trên hình không bằng 100%:** Biểu đồ chỉ vẽ `top_n = 10` nghề có $|\text{dong\_gop}|$ lớn nhất; phần còn lại nằm ở các nghề khác không hiển thị. Nếu cộng đủ mọi nghề trước bước `head(top_n)`, tổng cột `ty_trong_nu` và tổng cột `ty_trong_nam` đều đúng bằng **100%**.
+
+- **Ý nghĩa việc tách 2 biểu đồ con (subplot):**
+  - **Biểu đồ trên (`Nữ cao hơn Nam`):** gồm các nghề có `lech_pct >= 0`, giữ nguyên thứ tự tăng dần của bảng nên nghề có chênh lệch dương lớn nhất nằm trên cùng.
+  - **Biểu đồ dưới (`Nam cao hơn Nữ`):** gồm các nghề có `lech_pct < 0`, đảo thứ tự bằng `.iloc[::-1]` nên nghề có chênh lệch âm mạnh nhất (Nam vượt trội nhất) nằm trên cùng.
+  - Hai biểu đồ dùng chung trục X (`sharex=True`) nên có thể so sánh trực tiếp độ dài thanh giữa hai nhóm; chênh lệch giữa độ dài thanh đỏ và xanh (`lech_pct`) nhân với điểm trong ngoặc (`diem`) chính là mức đóng góp (`dong_gop`) của nghề đó vào khoảng cách phơi nhiễm AI Nữ – Nam.
