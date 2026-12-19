@@ -343,6 +343,7 @@ class PhanTichPhoiNhiem:
             .reset_index(drop=True)
         )
 
+
     @staticmethod
     def tong_hop_theo_nghe(df: pd.DataFrame) -> pd.DataFrame:
         """Gom tong viec lam va tinh ty le dong gop phoi nhiem AI theo tung ma nghe isco2.
@@ -442,6 +443,87 @@ class PhanTichPhoiNhiem:
         )
 
         return top_ky_thuat, top_dong_gop
+
+
+    @staticmethod
+    def phan_tang_phoi_nhiem(df: pd.DataFrame) -> pd.DataFrame:
+        """Gan nhan 3 tang phoi nhiem AI (Thap, Trung binh, Cao) theo phan vi isco2.
+
+        Tham so:
+            df: Bang da co cot 'isco2' va 'diem_phoi_nhiem_isco2'.
+
+        Tra ve:
+            DataFrame gom ['isco2', 'tang', 'diem_min', 'diem_max', 'so_nghe'].
+
+        Ngoai le:
+            ValueError: Khi khong du 3 nhom nghe co diem phan biet.
+        """
+        df_diem = df.groupby("isco2", as_index=False)["diem_phoi_nhiem_isco2"].mean()
+        if len(df_diem) < 3 or df_diem["diem_phoi_nhiem_isco2"].nunique() < 3:
+            raise ValueError("Khong du nhom nghe de chia thanh 3 tang phoi nhiem.")
+
+        q1 = float(df_diem["diem_phoi_nhiem_isco2"].quantile(1.0 / 3.0))
+        q2 = float(df_diem["diem_phoi_nhiem_isco2"].quantile(2.0 / 3.0))
+        dieu_kien = [df_diem["diem_phoi_nhiem_isco2"] >= q2, df_diem["diem_phoi_nhiem_isco2"] >= q1]
+        df_diem["tang"] = np.select(dieu_kien, ["Cao", "Trung bình"], default="Thấp")
+
+        thong_ke = df_diem.groupby("tang", as_index=False).agg(diem_min=("diem_phoi_nhiem_isco2", "min"), diem_max=("diem_phoi_nhiem_isco2", "max"), so_nghe=("isco2", "count"))
+        return df_diem[["isco2", "tang"]].merge(thong_ke, on="tang", how="left")
+
+
+    def _chuan_bi_chuyen_dich(self, cot_nhom: str) -> tuple[pd.DataFrame, pd.DataFrame | None, list[int]]:
+        """Loc du lieu SEX_T can bang va gan nhom 'tang' hoac 'ma_thu_nhap'."""
+        df_nguon = self.chon_nguon_dai_dien(self.df)
+        df_cb = self.tap_can_bang(df_nguon, self.cau_hinh)
+        cot_can = ["ref_area", "isco2", "time", "obs_value", "diem_phoi_nhiem_isco2"]
+        df_loc = df_cb[df_cb["sex"] == "SEX_T"].dropna(subset=cot_can).copy()
+
+        gom = df_loc.groupby(["ref_area", "isco2", "time"], as_index=False)["obs_value"].sum()
+        bang_pivot = gom.pivot(index=["ref_area", "isco2"], columns="time", values="obs_value")
+        cac_nam = sorted(int(c) for c in bang_pivot.columns)
+        bang_pivot = bang_pivot.dropna(subset=cac_nam).reset_index()
+        if bang_pivot.empty or len(cac_nam) < 2:
+            raise ValueError("Khong du du lieu can bang (can it nhat 2 nam).")
+
+        # neu theo tang nhom diem phoi nhiem (cao, tb, thap)
+        if cot_nhom == "tang":
+            df_nghe = df_loc[df_loc["isco2"].isin(bang_pivot["isco2"])]
+            bang_tang = self.phan_tang_phoi_nhiem(df_nghe)
+            bang_gop = bang_pivot.merge(bang_tang[["isco2", "tang"]], on="isco2", how="inner")
+            return bang_gop, bang_tang, cac_nam
+
+        # neu theo ma thu nhap
+        df_tn = df_loc.dropna(subset=["ma_thu_nhap"]).sort_values("time")
+        bang_tn = df_tn.drop_duplicates("ref_area", keep="last")[["ref_area", "ma_thu_nhap"]].copy()
+        bang_tn["ma_thu_nhap"] = bang_tn["ma_thu_nhap"].astype(str).str.strip()
+        bang_gop = bang_pivot.merge(bang_tn, on="ref_area", how="inner")
+        return bang_gop, None, cac_nam
+
+
+    def chuyen_dich_viec_lam(self, cot_nhom: str = "tang") -> pd.DataFrame:
+        """Tinh % thay doi viec lam so voi nam dau (0%) theo 'tang' hoac 'ma_thu_nhap'."""
+        if cot_nhom not in ["tang", "ma_thu_nhap"]:
+            raise ValueError("cot_nhom chi nhan 'tang' hoac 'ma_thu_nhap'.")
+
+        bang_gop, bang_tang, cac_nam = self._chuan_bi_chuyen_dich(cot_nhom)
+        nam_moc = cac_nam[0]
+        tong = bang_gop.groupby(cot_nhom, as_index=False)[cac_nam].sum()
+        tong = tong[tong[nam_moc] > 0]
+
+        ket_qua = tong.melt(id_vars=cot_nhom, value_vars=cac_nam, var_name="time", value_name="tong_vl")
+        ket_qua["time"] = ket_qua["time"].astype(int)
+        moc = tong.set_index(cot_nhom)[nam_moc]
+        ket_qua["chi_so"] = (ket_qua["tong_vl"] / ket_qua[cot_nhom].map(moc) - 1.0) * 100.0
+
+        so_nuoc = bang_gop.groupby(cot_nhom, as_index=False)["ref_area"].nunique()
+        so_nuoc = so_nuoc.rename(columns={"ref_area": "so_nuoc"})
+        ket_qua = ket_qua.merge(so_nuoc, on=cot_nhom, how="left")
+
+        if bang_tang is not None:
+            thong_ke = bang_tang[["tang", "diem_min", "diem_max", "so_nghe"]].drop_duplicates("tang")
+            ket_qua = ket_qua.merge(thong_ke, on="tang", how="left")
+
+        return ket_qua.sort_values([cot_nhom, "time"]).reset_index(drop=True)
 
 
     def __len__(self):
