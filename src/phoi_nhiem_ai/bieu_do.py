@@ -170,11 +170,7 @@ class TrucQuanPhoiNhiem:
                 y_duoi = max(0.0, y_min - dem)
                 y_tren = y_max + dem
             ax.set_ylim(y_duoi, y_tren)
-
-            if y_duoi > 0:
-                nhan_y = "Điểm phơi nhiễm AI TB"
-            else:
-                nhan_y = "Điểm phơi nhiễm AI TB"
+            nhan_y = "Điểm có trọng số"
 
             ds_nam = sorted(bang_nam["time"].astype(int).unique())
             ax.set_xticks(ds_nam)
@@ -183,7 +179,8 @@ class TrucQuanPhoiNhiem:
             ax.set_title("Điểm phơi nhiễm AI trung bình từng năm theo 4 nhóm thu nhập")
             ax.grid(axis="y", linestyle="--", alpha=0.4)
             ax.set_axisbelow(True)
-            ax.legend(title="Nhóm thu nhập")
+            ax.legend(title="Nhóm thu nhập", loc="upper left",
+                bbox_to_anchor=(-0.08, -0.08), ncol=4, frameon=True, facecolor="white", edgecolor="#CBD5E1",)
 
             fig.savefig(duong_dan, dpi=self.dpi, bbox_inches="tight")
         finally:
@@ -199,7 +196,7 @@ class TrucQuanPhoiNhiem:
             thu_muc_ra: Thu muc luu tep anh PNG dau ra.
 
         Tra ve:
-            Duong dan Path toi tep PNG da luu ('phoi_nhiem_nam_nu.png').
+            Duong dan Path toi tep PNG da luu ('chenh_lech_gioi.png').
 
         Ngoai le:
             ValueError: Khi bang chenh lech gioi rong sau khi loc NaN.
@@ -225,7 +222,7 @@ class TrucQuanPhoiNhiem:
         nam_dau = int(nam.min())
         nam_cuoi = int(nam.max())
         if nam_dau == nam_cuoi:
-            tieu_de = f"Điểm phơi nhiễm AI trung bình của Nam và Nữ ({nam_dau})"
+            tieu_de = f"Điểm có trọng số Nam và Nữ ({nam_dau})"
         else:
             tieu_de = f"Điểm phơi nhiễm AI trung bình của Nam và Nữ ({nam_dau}-{nam_cuoi})"
 
@@ -251,11 +248,11 @@ class TrucQuanPhoiNhiem:
             else:
                 y_duoi = max(0.0, y_min - dem)
                 y_tren = y_max + dem
-            ax.set_ylim(y_duoi, y_tren)
+            ax.set_ylim(y_duoi-0.1, y_tren+0.1)
 
             nhan_y = "Điểm phơi nhiễm AI TB"
             ax.set_xticks(nam)
-            ax.set_xlabel("Năm (mốc thời gian)")
+            ax.set_xlabel("Năm")
             ax.set_ylabel(nhan_y)
             ax.set_title(tieu_de)
             ax.grid(axis="y", linestyle="--", alpha=0.4)
@@ -313,7 +310,7 @@ class TrucQuanPhoiNhiem:
                 ax1.set_xlim(0.0, x1_max * 1.2)
             ax1.set_xlabel("Điểm phơi nhiễm AI (điểm, thang 0-1)")
             ax1.set_ylabel("Nhóm nghề")
-            ax1.set_title(f"Top {len(df_diem)} nghề theo điểm kỹ thuật")
+            ax1.set_title(f"Top {len(df_diem)} nghề theo điểm phơi nhiễm")
             ax1.tick_params(axis="y", labelsize=9) # dan nhan vach chia tren truc
             ax1.grid(axis="x", linestyle="--", alpha=0.4)
             ax1.set_axisbelow(True) # bring behind cac axis
@@ -562,7 +559,6 @@ def main():
     thu_muc_ra = duong_dan_goc / "ket_qua" / "hinh"
 
     df_noi = pd.read_csv(path_data)
-    print(df_noi.head())
 
     ket_qua = ve_bieu_do(df_noi, thu_muc_ra)
     for p in ket_qua:
