@@ -6,15 +6,15 @@ Khi cố định chỉ số phơi nhiễm GenAI năm 2025 vào cơ cấu việc 
 
 ## Nguon du lieu
 
-| Nguồn | Tệp | Định dạng | Kích thước |
-| --- | --- | --- | ---: |
-| ILOSTAT | `data/raw/EMP_TEMP_SEX_OC2_NB_A.csv` | CSV | 61.681.624 bytes |
-| ILO–NASK (điểm phơi nhiễm) | `data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx` | XLSX | 2.598.951 bytes |
-| World Bank Country API | `data/external/world_bank_countries.json` | JSON | 113.954 bytes |
+| Nguồn                          | Tệp                                                         | Định dạng |    Kích thước |
+| ------------------------------- | ------------------------------------------------------------ | ------------ | ---------------: |
+| ILOSTAT                         | `data/raw/EMP_TEMP_SEX_OC2_NB_A.csv`                       | CSV          | 61.681.624 bytes |
+| ILO–NASK (điểm phơi nhiễm) | `data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx` | XLSX         |  2.598.951 bytes |
+| World Bank Country API          | `data/external/world_bank_countries.json`                  | JSON         |    113.954 bytes |
 
-- ILOSTAT: <https://rplumber.ilo.org/data/indicator/?id=EMP_TEMP_SEX_OC2_NB_A&type=code&format=.csv> (CC BY 4.0).
+- ILOSTAT: [https://rplumber.ilo.org/data/indicator/?id=EMP_TEMP_SEX_OC2_NB_A&amp;type=code&amp;format=.csv](https://rplumber.ilo.org/data/indicator/?id=EMP_TEMP_SEX_OC2_NB_A&type=code&format=.csv) (CC BY 4.0).
 - ILO–NASK: ILO Working Paper 140 (`tai_lieu/WP140_web.pdf`), bảng điểm `Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx` (tài liệu ILO, dùng cho mục đích học tập).
-- World Bank: <https://api.worldbank.org/v2/country?format=json&per_page=400> (World Bank Open Data, CC BY 4.0).
+- World Bank: [https://api.worldbank.org/v2/country?format=json&amp;per_page=400](https://api.worldbank.org/v2/country?format=json&per_page=400) (World Bank Open Data, CC BY 4.0).
 - Ngày tải dữ liệu: 06/12/2026.
 
 ## Cach chay
@@ -79,35 +79,37 @@ nhom16_phoi_nhiem_ai/
 
 ## Danh sach lop
 
-| Tên lớp | Tệp chứa | Trách nhiệm |
-| --- | --- | --- |
-| `CauHinhDuAn` | `src/phoi_nhiem_ai/cau_hinh.py` | Đọc và kiểm tra `cau_hinh.yaml`. |
-| `LoiCauHinh` | `src/phoi_nhiem_ai/cau_hinh.py` | Lỗi cấu hình dự án. |
-| `LoiDuLieu` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi dữ liệu chung của dự án. |
-| `ThieuCotError` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi thiếu cột dữ liệu bắt buộc. |
-| `BangRongError` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi bảng dữ liệu rỗng. |
-| `LoiPhanTich` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình phân tích dữ liệu. |
-| `LoiBieuDo` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình vẽ biểu đồ. |
-| `NguonDuLieu` | `src/phoi_nhiem_ai/lop_co_so.py` | Lớp trừu tượng định nghĩa giao diện nạp dữ liệu và kiểm tra cột bắt buộc. |
-| `NguonILOSTAT` | `src/phoi_nhiem_ai/nap.py` | Đọc CSV ILOSTAT, lọc năm và tách mã nghề ISCO-2. |
-| `NguonDiemPhoiNhiem` | `src/phoi_nhiem_ai/nap.py` | Đọc Excel điểm phơi nhiễm và gộp lên cấp ISCO-2. |
-| `NguonWorldBank` | `src/phoi_nhiem_ai/nap.py` | Đọc JSON quốc gia World Bank và chuẩn hóa mã vùng, nhóm thu nhập. |
-| `BoTaiDuLieu` | `src/phoi_nhiem_ai/nap.py` | Kiểm tra tệp nguồn tồn tại theo cấu hình. |
-| `BoNoiDuLieu` | `src/phoi_nhiem_ai/lam_sach.py` | Nối ba nguồn và trả bảng đối soát. |
-| `BoLamSach` | `src/phoi_nhiem_ai/lam_sach.py` | Làm sạch bảng đã nối và đếm 4 loại khuyết tật. |
-| `PhanTichPhoiNhiem` | `src/phoi_nhiem_ai/phan_tich.py` | Tính điểm có trọng số và các bảng so sánh theo nước, giới, thu nhập, nghề. |
-| `TrucQuanPhoiNhiem` | `src/phoi_nhiem_ai/bieu_do.py` | Vẽ các biểu đồ PNG từ kết quả phân tích. |
-| `DieuPhoi` | `chay.py` | Điều phối các giai đoạn, ghi bảng, ảnh, `tom_tat.json` và nhật ký. |
+| Tên lớp              | Tệp chứa                         | Trách nhiệm                                                                             |
+| ---------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `CauHinhDuAn`        | `src/phoi_nhiem_ai/cau_hinh.py`  | Đọc và kiểm tra `cau_hinh.yaml`.                                                    |
+| `LoiCauHinh`         | `src/phoi_nhiem_ai/cau_hinh.py`  | Lỗi cấu hình dự án.                                                                  |
+| `LoiDuLieu`          | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi dữ liệu chung của dự án.                                                        |
+| `ThieuCotError`      | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi thiếu cột dữ liệu bắt buộc.                                                    |
+| `BangRongError`      | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi bảng dữ liệu rỗng.                                                               |
+| `LoiPhanTich`        | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình phân tích dữ liệu.                                             |
+| `LoiBieuDo`          | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình vẽ biểu đồ.                                                    |
+| `NguonDuLieu`        | `src/phoi_nhiem_ai/lop_co_so.py` | Lớp trừu tượng định nghĩa giao diện nạp dữ liệu và kiểm tra cột bắt buộc. |
+| `NguonILOSTAT`       | `src/phoi_nhiem_ai/nap.py`       | Đọc CSV ILOSTAT, lọc năm và tách mã nghề ISCO-2.                                  |
+| `NguonDiemPhoiNhiem` | `src/phoi_nhiem_ai/nap.py`       | Đọc Excel điểm phơi nhiễm và gộp lên cấp ISCO-2.                                |
+| `NguonWorldBank`     | `src/phoi_nhiem_ai/nap.py`       | Đọc JSON quốc gia World Bank và chuẩn hóa mã vùng, nhóm thu nhập.               |
+| `BoTaiDuLieu`        | `src/phoi_nhiem_ai/nap.py`       | Kiểm tra tệp nguồn tồn tại theo cấu hình.                                          |
+| `BoNoiDuLieu`        | `src/phoi_nhiem_ai/lam_sach.py`  | Nối ba nguồn và trả bảng đối soát.                                                |
+| `BoLamSach`          | `src/phoi_nhiem_ai/lam_sach.py`  | Làm sạch bảng đã nối và đếm 4 loại khuyết tật.                                |
+| `PhanTichPhoiNhiem`  | `src/phoi_nhiem_ai/phan_tich.py` | Tính điểm có trọng số và các bảng so sánh theo nước, giới, thu nhập, nghề. |
+| `TrucQuanPhoiNhiem`  | `src/phoi_nhiem_ai/bieu_do.py`   | Vẽ các biểu đồ PNG từ kết quả phân tích.                                        |
+| `DieuPhoi`           | `chay.py`                        | Điều phối các giai đoạn, ghi bảng, ảnh, `tom_tat.json` và nhật ký.           |
+| `NhiemVu`            | `chay.py`                        | Một nhiệm vụ (task) của nghề nghiệp                                          |
+| `Nghe`               | `chay.py`                        | Một nghề nghiệp trong NguonDiemPhoiNhiem                                     |
 
 ## Quyet dinh lam sach du lieu
 
-| Khuyết tật | Cách xử lý | Lý do |
-| --- | --- | --- |
-| `obs_value` thiếu hoặc âm | Bỏ dòng (6.420 dòng bị loại cùng các dòng thiếu `ref_area`) | Không có căn cứ suy đoán số việc làm; điền 0 làm sai tổng và trọng số. |
-| Bản ghi trùng | `drop_duplicates()` sau chuẩn hóa (44 dòng) | Tránh đếm một quan sát nhiều lần. |
-| Sai kiểu số / mã nghề | `pd.to_numeric(errors="coerce")`; `isco2` giữ chuỗi 2 ký tự (0 ô sai kiểu) | Đưa về kiểu tính toán được và giữ số 0 đầu của mã nghề. |
-| Danh mục `sex`, `ref_area` chưa chuẩn | Bỏ khoảng trắng thừa, ánh xạ `Total/Male/Female/Other` → `SEX_T/SEX_M/SEX_F/SEX_O` (41.007 ô) | Thống nhất nhãn để lọc và ghép theo giới. |
-| Thiếu `diem_phoi_nhiem_isco2`, `Title`, `ma_thu_nhap` | Giữ dòng, không dùng cho phân tích tương ứng | Không làm mất số việc làm của các nghề như 01, 02, 03 không có điểm trong Excel. |
+| Khuyết tật                                                 | Cách xử lý                                                                                             | Lý do                                                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `obs_value` thiếu hoặc âm                               | Bỏ dòng (6.420 dòng bị loại cùng các dòng thiếu `ref_area`)                                    | Không có căn cứ suy đoán số việc làm; điền 0 làm sai tổng và trọng số.         |
+| Bản ghi trùng                                              | `drop_duplicates()` sau chuẩn hóa (44 dòng)                                                          | Tránh đếm một quan sát nhiều lần.                                                       |
+| Sai kiểu số / mã nghề                                    | `pd.to_numeric(errors="coerce")`; `isco2` giữ chuỗi 2 ký tự (0 ô sai kiểu)                      | Đưa về kiểu tính toán được và giữ số 0 đầu của mã nghề.                       |
+| Danh mục `sex`, `ref_area` chưa chuẩn                 | Bỏ khoảng trắng thừa, ánh xạ `Total/Male/Female/Other` → `SEX_T/SEX_M/SEX_F/SEX_O` (41.007 ô) | Thống nhất nhãn để lọc và ghép theo giới.                                             |
+| Thiếu `diem_phoi_nhiem_isco2`, `Title`, `ma_thu_nhap` | Giữ dòng, không dùng cho phân tích tương ứng                                                     | Không làm mất số việc làm của các nghề như 01, 02, 03 không có điểm trong Excel. |
 
 ## Ket qua chinh
 
