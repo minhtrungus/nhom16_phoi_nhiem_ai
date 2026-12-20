@@ -2,7 +2,8 @@
 
 from pathlib import Path
 import pandas as pd
-from .phan_tich import PhanTichPhoiNhiem, tong_hop, tra_loi_cau_hoi
+from .lop_co_so import LoiBieuDo, LoiPhanTich
+from .phan_tich import PhanTichPhoiNhiem
 
 
 class TrucQuanPhoiNhiem:
@@ -23,15 +24,15 @@ class TrucQuanPhoiNhiem:
             None.
 
         Ngoai le:
-            TypeError: Khi phan_tich khong phai la doi tuong PhanTichPhoiNhiem.
-            ValueError: Khi dpi truyen vao khong phai so nguyen >= 150.
+            LoiBieuDo: Khi phan_tich khong phai la doi tuong PhanTichPhoiNhiem.
+            LoiBieuDo: Khi dpi truyen vao khong phai so nguyen >= 150.
         """
         if not isinstance(phan_tich, PhanTichPhoiNhiem):
-            raise TypeError("phan_tich phai la mot doi tuong PhanTichPhoiNhiem.")
+            raise LoiBieuDo("phan_tich phai la mot doi tuong PhanTichPhoiNhiem.")
         if dpi is not None and (
             not isinstance(dpi, int) or dpi < 150
         ):
-            raise ValueError("dpi phai la so nguyen >= 150.")
+            raise LoiBieuDo("dpi phai la so nguyen >= 150.")
         self.phan_tich = phan_tich
         self._dpi = dpi
 
@@ -45,7 +46,7 @@ class TrucQuanPhoiNhiem:
             So nguyen do phan giai DPI (>= 150).
 
         Ngoai le:
-            ValueError: Khi dpi trong cau hinh nho hon 150 hoac sai kieu.
+            LoiBieuDo: Khi dpi trong cau hinh nho hon 150 hoac sai kieu.
         """
         if self._dpi is not None:
             return self._dpi
@@ -58,7 +59,7 @@ class TrucQuanPhoiNhiem:
             gia_tri = 150
 
         if not isinstance(gia_tri, int) or gia_tri < 150:
-            raise ValueError(
+            raise LoiBieuDo(
                 f"dpi trong cau hinh phai la so nguyen >= 150, nhan {gia_tri}."
             )
         return gia_tri
@@ -74,13 +75,13 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('nhom_thu_nhap.png').
 
         Ngoai le:
-            ValueError: Khi bang ket qua nhom thu nhap rong sau khi loc NaN.
+            LoiBieuDo: Khi bang ket qua nhom thu nhap rong sau khi loc NaN.
         """
         import matplotlib.pyplot as plt
 
         df_tn = self.phan_tich.theo_nhom_thu_nhap().dropna(subset=["ma_thu_nhap", "thay_doi_tb"])
         if df_tn.empty:
-            raise ValueError("Khong co du lieu nhom thu nhap de ve bieu do.")
+            raise LoiBieuDo("Khong co du lieu nhom thu nhap de ve bieu do.")
 
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
@@ -131,7 +132,7 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('diem_theo_nhom_tn_theo_nam.png').
 
         Ngoai le:
-            ValueError: Khi khong co du lieu hop le de ve bieu do.
+            LoiBieuDo: Khi khong co du lieu hop le de ve bieu do.
         """
         import matplotlib.pyplot as plt
 
@@ -140,13 +141,13 @@ class TrucQuanPhoiNhiem:
         dieu_kien = (df["sex"] == "SEX_T") & df["ref_area"].isin(ds_nuoc)
         df_loc = df[dieu_kien].dropna(subset=["ref_area", "ma_thu_nhap", "time", "obs_value", "diem_phoi_nhiem_isco2"])
         if df_loc.empty:
-            raise ValueError("Khong co du lieu diem theo nam cho cac nhom thu nhap.")
+            raise LoiBieuDo("Khong co du lieu diem theo nam cho cac nhom thu nhap.")
 
         bang_nuoc = PhanTichPhoiNhiem.tinh_diem_theo_nhom(df_loc, ["ref_area", "ma_thu_nhap", "time"])
         bang_nam = bang_nuoc.groupby(["ma_thu_nhap", "time"], as_index=False)["diem"].mean()
         bang_nam = bang_nam.dropna(subset=["diem"]).sort_values(["ma_thu_nhap", "time"])
         if bang_nam.empty:
-            raise ValueError("Khong tinh duoc diem trung binh theo nam cho cac nhom thu nhap.")
+            raise LoiBieuDo("Khong tinh duoc diem trung binh theo nam cho cac nhom thu nhap.")
 
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
@@ -199,7 +200,7 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('chenh_lech_gioi.png').
 
         Ngoai le:
-            ValueError: Khi bang chenh lech gioi rong sau khi loc NaN.
+            LoiBieuDo: Khi bang chenh lech gioi rong sau khi loc NaN.
         """
         import matplotlib.pyplot as plt
 
@@ -208,7 +209,7 @@ class TrucQuanPhoiNhiem:
 
         df_gioi = self.phan_tich.chenh_lech_gioi().dropna(subset=["time", cot_nam, cot_nu])
         if df_gioi.empty:
-            raise ValueError("Khong co du lieu Nam/Nu de ve bieu do.")
+            raise LoiBieuDo("Khong co du lieu Nam/Nu de ve bieu do.")
 
         bang_nam = df_gioi.groupby("time", as_index=False)[[cot_nam, cot_nu]].mean().sort_values("time")
         nam = bang_nam["time"].astype(int)
@@ -276,7 +277,7 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('top_nghe.png').
 
         Ngoai le:
-            ValueError: Khi mot trong hai bang top nghe rong sau khi loc NaN.
+            LoiBieuDo: Khi mot trong hai bang top nghe rong sau khi loc NaN.
         """
         import textwrap
         import matplotlib.pyplot as plt
@@ -288,7 +289,7 @@ class TrucQuanPhoiNhiem:
         df_diem = top_diem.dropna(subset=["Title", cot_diem]).sort_values(cot_diem, ascending=True)
         df_dg = top_dg.dropna(subset=["Title", cot_dg]).sort_values(cot_dg, ascending=True)
         if df_diem.empty or df_dg.empty:
-            raise ValueError("Khong co du lieu top nghe de ve bieu do.")
+            raise LoiBieuDo("Khong co du lieu top nghe de ve bieu do.")
 
         nhan_diem = [textwrap.fill(ten, width=25) for ten in df_diem["Title"].astype(str)] # goi Title trong 1 khoang de khong qua dai
         nhan_dg = [textwrap.fill(ten, width=25) for ten in df_dg["Title"].astype(str)]
@@ -348,13 +349,13 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('chuyen_dich_theo_diem_phoi_nhiem.png').
 
         Ngoai le:
-            ValueError: Khi bang chuyen dich theo tang rong.
+            LoiBieuDo: Khi bang chuyen dich theo tang rong.
         """
         import matplotlib.pyplot as plt
 
         bang = self.phan_tich.chuyen_dich_viec_lam("tang")
         if bang.empty:
-            raise ValueError("Khong co du lieu chuyen dich theo diem phoi nhiem de ve.")
+            raise LoiBieuDo("Khong co du lieu chuyen dich theo diem phoi nhiem de ve.")
 
         cac_nam = sorted(int(v) for v in bang["time"].unique())
         nam_moc = cac_nam[0]
@@ -408,13 +409,13 @@ class TrucQuanPhoiNhiem:
             Duong dan Path toi tep PNG da luu ('chuyen_dich_theo_ma_thu_nhap.png').
 
         Ngoai le:
-            ValueError: Khi bang chuyen dich theo ma thu nhap rong.
+            LoiBieuDo: Khi bang chuyen dich theo ma thu nhap rong.
         """
         import matplotlib.pyplot as plt
 
         bang = self.phan_tich.chuyen_dich_viec_lam("ma_thu_nhap")
         if bang.empty:
-            raise ValueError("Khong co du lieu chuyen dich theo ma thu nhap de ve.")
+            raise LoiBieuDo("Khong co du lieu chuyen dich theo ma thu nhap de ve.")
 
         cac_nam = sorted(int(v) for v in bang["time"].unique())
         nam_moc = cac_nam[0]
@@ -518,7 +519,7 @@ class TrucQuanPhoiNhiem:
             Danh sach duong dan Path toi cac tep PNG da luu.
 
         Ngoai le:
-            ValueError: Khi mot trong cac bang du lieu bieu do bi rong.
+            LoiBieuDo: Khi mot trong cac bang du lieu bieu do bi rong.
         """
         import matplotlib
         matplotlib.use("Agg")
@@ -543,27 +544,11 @@ class TrucQuanPhoiNhiem:
 
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu các biểu đồ."""
-    phan_tich = PhanTichPhoiNhiem(df)
-    truc_quan = TrucQuanPhoiNhiem(phan_tich)
-    return truc_quan.ve_tat_ca(thu_muc_ra)
+    try:
+        phan_tich = PhanTichPhoiNhiem(df)
+        truc_quan = TrucQuanPhoiNhiem(phan_tich)
+        return truc_quan.ve_tat_ca(thu_muc_ra)
+    except LoiPhanTich as loi:
+        raise LoiBieuDo(str(loi)) from loi
 
 
-def main():
-    import sys
-    sys.path.insert(0, str(Path.cwd().parent / "src"))
-    from phoi_nhiem_ai.cau_hinh import CauHinhDuAn
-
-    duong_dan_goc = Path.cwd().parent
-    cau_hinh = CauHinhDuAn.tu_tep(duong_dan_goc / "cau_hinh.yaml")
-    path_data = duong_dan_goc / "data" / "processed" / "phoi_nhiem_viec_lam.csv"
-    thu_muc_ra = duong_dan_goc / "ket_qua" / "hinh"
-
-    df_noi = pd.read_csv(path_data)
-
-    ket_qua = ve_bieu_do(df_noi, thu_muc_ra)
-    for p in ket_qua:
-        print("Da ve ", p)
-
-
-if __name__ == "__main__":
-    main()

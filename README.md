@@ -1,13 +1,31 @@
 # Mức độ phơi nhiễm với AI tạo sinh có liên quan như thế nào đến sự biến động việc làm giữa các nhóm nghề nghiệp trên thế giới giai đoạn 2022–2025?
 
-**Câu hỏi :** Khi cố định chỉ số phơi nhiễm GenAI năm 2025 vào cơ cấu việc làm theo nghề, điểm phơi nhiễm có trọng số việc làm thay đổi bao nhiêu trong giai đoạn 2022–2025 và chênh lệch bao nhiêu giữa nam, nữ và các nhóm thu nhập quốc gia hiện hành?
+## Cau hoi phan tich
 
-## Nguồn dữ liệu
+Khi cố định chỉ số phơi nhiễm GenAI năm 2025 vào cơ cấu việc làm theo nghề, điểm phơi nhiễm có trọng số việc làm thay đổi bao nhiêu trong giai đoạn 2022–2025 và chênh lệch bao nhiêu giữa nam, nữ và các nhóm thu nhập quốc gia hiện hành?
 
-ILOSTAT, ILO–NASK và World Bank Country API.
-TV2 ghi URL, ngày tải, giấy phép, kích thước và SHA-256 trước khi code phép nối.
+## Nguon du lieu
+
+| Nguồn | Tệp | Định dạng | Kích thước |
+| --- | --- | --- | ---: |
+| ILOSTAT | `data/raw/EMP_TEMP_SEX_OC2_NB_A.csv` | CSV | 61.681.624 bytes |
+| ILO–NASK (điểm phơi nhiễm) | `data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx` | XLSX | 2.598.951 bytes |
+| World Bank Country API | `data/external/world_bank_countries.json` | JSON | 113.954 bytes |
+
+- ILOSTAT: <https://rplumber.ilo.org/data/indicator/?id=EMP_TEMP_SEX_OC2_NB_A&type=code&format=.csv> (CC BY 4.0).
+- ILO–NASK: ILO Working Paper 140 (`tai_lieu/WP140_web.pdf`), bảng điểm `Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx` (tài liệu ILO, dùng cho mục đích học tập).
+- World Bank: <https://api.worldbank.org/v2/country?format=json&per_page=400> (World Bank Open Data, CC BY 4.0).
+- Ngày tải dữ liệu: 06/12/2026.
 
 ## Cach chay
+
+Đặt dữ liệu thô vào đúng thư mục:
+
+- `data/raw/EMP_TEMP_SEX_OC2_NB_A.csv`
+- `data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx`
+- `data/external/world_bank_countries.json`
+
+Chạy từ thư mục gốc:
 
 ```powershell
 python -m venv .venv
@@ -16,36 +34,93 @@ python -m venv .venv
 .venv\Scripts\python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 ```
 
-Ban đầu các hàm ném `NotImplementedError`; từng PR triển khai chức năng và bổ sung test theo tài liệu phân công. Việc chưa làm được ghi trong issue hoặc tài liệu phân công, không ghi nhãn giao việc trong mã nguồn.
-
-## Cấu trúc thư mục
-
-Giữ đúng cây trong đề. Không thêm script ở gốc. Dữ liệu chảy một chiều:
+## Cau truc thu muc
 
 ```text
-data/raw + data/external -> data/interim -> data/processed -> ket_qua
+nhom16_phoi_nhiem_ai/
+├── README.md
+├── PHAN_CONG.md
+├── requirements.txt
+├── cau_hinh.yaml
+├── chay.py
+├── DUONG_DAN_KHO.txt
+├── data/
+│   ├── raw/
+│   ├── external/
+│   ├── interim/
+│   └── processed/
+├── src/phoi_nhiem_ai/
+│   ├── __init__.py
+│   ├── cau_hinh.py
+│   ├── lop_co_so.py
+│   ├── nap.py
+│   ├── lam_sach.py
+│   ├── phan_tich.py
+│   └── bieu_do.py
+├── tests/
+│   ├── du_lieu_mau/
+│   ├── test_nap.py
+│   ├── test_lam_sach.py
+│   ├── test_phan_tich.py
+│   ├── test_bieu_do.py
+│   └── test_chay.py
+├── notebooks/
+│   └── 1.0-khao-sat-ban-dau.ipynb
+├── ket_qua/
+│   ├── hinh/
+│   ├── bang/
+│   ├── tom_tat.json
+│   └── nhat_ky.log
+└── tai_lieu/
+    ├── BAO_CAO.pdf
+    ├── SLIDE.pdf
+    └── tu_dien_du_lieu.md
 ```
 
-Git không lưu thư mục rỗng. Các tệp `.gitkeep` rỗng chỉ giữ cây thư mục này trong commit đầu tiên; chúng không phải dữ liệu, không được pipeline đọc và có thể xóa khi thư mục đã có tệp được theo dõi.
+## Danh sach lop
 
-Sáu chữ ký hàm cố định theo yêu cầu, không tự đổi:
+| Tên lớp | Tệp chứa | Trách nhiệm |
+| --- | --- | --- |
+| `CauHinhDuAn` | `src/phoi_nhiem_ai/cau_hinh.py` | Đọc và kiểm tra `cau_hinh.yaml`. |
+| `LoiCauHinh` | `src/phoi_nhiem_ai/cau_hinh.py` | Lỗi cấu hình dự án. |
+| `LoiDuLieu` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi dữ liệu chung của dự án. |
+| `ThieuCotError` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi thiếu cột dữ liệu bắt buộc. |
+| `BangRongError` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi bảng dữ liệu rỗng. |
+| `LoiPhanTich` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình phân tích dữ liệu. |
+| `LoiBieuDo` | `src/phoi_nhiem_ai/lop_co_so.py` | Lỗi trong quá trình vẽ biểu đồ. |
+| `NguonDuLieu` | `src/phoi_nhiem_ai/lop_co_so.py` | Lớp trừu tượng định nghĩa giao diện nạp dữ liệu và kiểm tra cột bắt buộc. |
+| `NguonILOSTAT` | `src/phoi_nhiem_ai/nap.py` | Đọc CSV ILOSTAT, lọc năm và tách mã nghề ISCO-2. |
+| `NguonDiemPhoiNhiem` | `src/phoi_nhiem_ai/nap.py` | Đọc Excel điểm phơi nhiễm và gộp lên cấp ISCO-2. |
+| `NguonWorldBank` | `src/phoi_nhiem_ai/nap.py` | Đọc JSON quốc gia World Bank và chuẩn hóa mã vùng, nhóm thu nhập. |
+| `BoTaiDuLieu` | `src/phoi_nhiem_ai/nap.py` | Kiểm tra tệp nguồn tồn tại theo cấu hình. |
+| `BoNoiDuLieu` | `src/phoi_nhiem_ai/lam_sach.py` | Nối ba nguồn và trả bảng đối soát. |
+| `BoLamSach` | `src/phoi_nhiem_ai/lam_sach.py` | Làm sạch bảng đã nối và đếm 4 loại khuyết tật. |
+| `PhanTichPhoiNhiem` | `src/phoi_nhiem_ai/phan_tich.py` | Tính điểm có trọng số và các bảng so sánh theo nước, giới, thu nhập, nghề. |
+| `TrucQuanPhoiNhiem` | `src/phoi_nhiem_ai/bieu_do.py` | Vẽ các biểu đồ PNG từ kết quả phân tích. |
+| `DieuPhoi` | `chay.py` | Điều phối các giai đoạn, ghi bảng, ảnh, `tom_tat.json` và nhật ký. |
 
-```python
-nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame
-lam_sach(df: pd.DataFrame) -> pd.DataFrame
-thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]
-tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame
-tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]
-ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]
-```
+## Quyet dinh lam sach du lieu
 
-## Danh sách class
+| Khuyết tật | Cách xử lý | Lý do |
+| --- | --- | --- |
+| `obs_value` thiếu hoặc âm | Bỏ dòng (6.420 dòng bị loại cùng các dòng thiếu `ref_area`) | Không có căn cứ suy đoán số việc làm; điền 0 làm sai tổng và trọng số. |
+| Bản ghi trùng | `drop_duplicates()` sau chuẩn hóa (44 dòng) | Tránh đếm một quan sát nhiều lần. |
+| Sai kiểu số / mã nghề | `pd.to_numeric(errors="coerce")`; `isco2` giữ chuỗi 2 ký tự (0 ô sai kiểu) | Đưa về kiểu tính toán được và giữ số 0 đầu của mã nghề. |
+| Danh mục `sex`, `ref_area` chưa chuẩn | Bỏ khoảng trắng thừa, ánh xạ `Total/Male/Female/Other` → `SEX_T/SEX_M/SEX_F/SEX_O` (41.007 ô) | Thống nhất nhãn để lọc và ghép theo giới. |
+| Thiếu `diem_phoi_nhiem_isco2`, `Title`, `ma_thu_nhap` | Giữ dòng, không dùng cho phân tích tương ứng | Không làm mất số việc làm của các nghề như 01, 02, 03 không có điểm trong Excel. |
 
-| Thành viên       | Class phải hoàn thiện                                        |
-| ------------------ | --------------------------------------------------------------- |
-| Nguyễn Minh Trung | `CauHinhDuAn`, lớp điều phối pipeline                     |
-| Phạm Quốc Triều | `NguonDuLieu`, ba lớp nguồn, `BoNoiDuLieu`, `BoLamSach` |
-| Lâm Nhật Tiến   | `PhanTichPhoiNhiem`, `TrucQuanPhoiNhiem`                    |
+## Ket qua chinh
 
-Phải có ABC và ít nhất hai lớp con, composition, hai special methods, property,
-classmethod hoặc staticmethod, cùng ngoại lệ riêng.
+Sau khi làm sạch còn 34.543 dòng từ 41.007 dòng bảng nối. Các kết quả dưới đây khớp với `ket_qua/tom_tat.json`:
+
+- Số nước có đủ hai mốc năm 2022 và 2025: **37**.
+- Thay đổi điểm phơi nhiễm trung bình 2022–2025: **0.0028** điểm (thang 0–1).
+- Chênh lệch điểm trung bình Nữ − Nam năm 2025: **0.04** điểm.
+- Nhóm thu nhập có mức tăng trung bình cao nhất: **LIC**, mức tăng **0.007** điểm.
+- Nghề có điểm phơi nhiễm cao nhất (mã ISCO-2): **41**.
+- Nghề đóng góp lớn nhất vào điểm chung (mã ISCO-2): **52**.
+
+## Moi truong
+
+- Python 3.12.2
+- Windows 11 x64 (10.0.26300)

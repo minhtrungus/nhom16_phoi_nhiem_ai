@@ -20,6 +20,14 @@ class BangRongError(LoiDuLieu):
     """Lỗi bảng dữ liệu rỗng."""
 
 
+class LoiPhanTich(LoiDuLieu):
+    """Lỗi trong quá trình phân tích dữ liệu."""
+
+
+class LoiBieuDo(LoiDuLieu):
+    """Lỗi trong quá trình vẽ biểu đồ."""
+
+
 class NguonDuLieu(ABC):
     """Lớp cơ sở cho các nguồn dữ liệu."""
 
@@ -98,7 +106,3 @@ class NguonDuLieu(ABC):
             Khong có
         """
         return f"{self.ten_nguon}({self.duong_dan.as_posix()!r})"
-
-
-class BoDuLieuPhoiNhiem:
-    """Tập hợp các nguồn dữ liệu."""

@@ -33,6 +33,7 @@ class BoNoiDuLieu:
         self.ilostat = ilostat
         self.diem_phoi_nhiem = diem_phoi_nhiem
         self.world_bank = world_bank
+        self._bang_doi_soat: pd.DataFrame | None = None
 
     def noi(self) -> pd.DataFrame:
         """Nạp và nối ba nguồn dữ liệu."""
@@ -66,6 +67,15 @@ class BoNoiDuLieu:
 
         ket_qua = (ket_qua.drop(columns=["ref_area", "name"]).rename(columns={"ma_quoc_gia": "ref_area"}))
 
+        self._bang_doi_soat = self._tao_bang_doi_soat(
+            df_ilostat, df_diem, df_world_bank
+        )
+        LOGGER.info(
+            "nap: so dong khoa khong khop nghe=%d, quoc gia=%d",
+            int(self._bang_doi_soat.loc[0, "so_dong_khoa_khong_khop"]),
+            int(self._bang_doi_soat.loc[2, "so_dong_khoa_khong_khop"]),
+        )
+
         return ket_qua[
             [
                 "ref_area",
@@ -81,25 +91,22 @@ class BoNoiDuLieu:
             ]
         ]
 
-    @property
-    def bang_doi_soat(self) -> pd.DataFrame:
-        """Trả về bảng đối soát giữa các nguồn dữ liệu.
+    @staticmethod
+    def _tao_bang_doi_soat(
+        df_ilostat: pd.DataFrame,
+        df_diem: pd.DataFrame,
+        df_world_bank: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Tạo bảng đối soát số dòng, số cột và số dòng khóa không khớp."""
+        isco_ilostat = df_ilostat["isco2"].astype("string").str.strip()
+        isco_diem = df_diem["isco2"].astype("string").str.strip()
+        ten_ilostat = df_ilostat["ref_area"].astype("string").str.strip()
+        ten_wb = df_world_bank["name"].astype("string").str.strip()
 
-        Tham so:
-            Khong co
+        khong_khop_nghe = int((~isco_ilostat.isin(isco_diem)).sum())
+        khong_khop_quoc_gia = int((~ten_ilostat.isin(ten_wb)).sum())
 
-        Tra ve:
-            DataFrame đối soát giữa các nguồn dữ liệu
-
-        Ngoai le:
-            LoiDuLieu: khi có lỗi trong quá trình nạp dữ liệu.
-        """
-        df_ilostat = self.ilostat.nap()
-        df_diem = self.diem_phoi_nhiem.nap()
-        df_world_bank = self.world_bank.nap()
-
-        # Tạo bảng đối soát
-        bang_doi_soat = pd.DataFrame(
+        return pd.DataFrame(
             {
                 "nguon": ["ILOSTAT", "DiemPhoiNhiem", "WorldBank"],
                 "so_dong": [len(df_ilostat), len(df_diem), len(df_world_bank)],
@@ -108,10 +115,35 @@ class BoNoiDuLieu:
                     len(df_diem.columns),
                     len(df_world_bank.columns),
                 ],
+                "so_dong_khoa_khong_khop": [
+                    khong_khop_nghe,
+                    0,
+                    khong_khop_quoc_gia,
+                ],
             }
         )
 
-        return bang_doi_soat
+    @property
+    def bang_doi_soat(self) -> pd.DataFrame:
+        """Trả về bảng đối soát giữa các nguồn dữ liệu.
+
+        Tham so:
+            Khong co
+
+        Tra ve:
+            DataFrame đối soát số dòng, số cột và khóa không khớp.
+
+        Ngoai le:
+            LoiDuLieu: khi có lỗi trong quá trình nạp dữ liệu.
+        """
+        if self._bang_doi_soat is None:
+            df_ilostat = self.ilostat.nap()
+            df_diem = self.diem_phoi_nhiem.nap()
+            df_world_bank = self.world_bank.nap()
+            self._bang_doi_soat = self._tao_bang_doi_soat(
+                df_ilostat, df_diem, df_world_bank
+            )
+        return self._bang_doi_soat
 
     def __len__(self) -> int:
         """Trả về số lượng dòng dữ liệu hợp nhất.

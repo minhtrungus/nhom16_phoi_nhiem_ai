@@ -40,8 +40,8 @@ def _tao_nguon(tmp_path, ten="Viet Nam"):
     p2 = tmp_path / "diem.xlsx"
     pd.DataFrame(
         [
-            {"ISCO_08": "2511", "mean_score_2025": 0.8},
-            {"ISCO_08": "6111", "mean_score_2025": 0.2},
+            {"ISCO_08": "2511", "Title": "Systems analyst", "mean_score_2025": 0.8},
+            {"ISCO_08": "6111", "Title": "Crop grower", "mean_score_2025": 0.2},
         ]
     ).to_excel(p2, index=False)
 
@@ -76,12 +76,14 @@ def test_noi_binh_thuong(tmp_path):
         "source",
         "sex",
         "isco2",
+        "Title",
         "time",
         "obs_value",
         "diem_phoi_nhiem_isco2",
         "ma_vung",
         "ma_thu_nhap",
     ]
+
     assert set(df["ref_area"]) == {"VNM"}
     assert set(df["isco2"]) == {"25", "61"}
     assert len(df) == 2
@@ -106,7 +108,7 @@ def test_bang_doi_soat(tmp_path):
     bd = BoNoiDuLieu(ilostat, diem, wb).bang_doi_soat
     assert list(bd["nguon"]) == ["ILOSTAT", "DiemPhoiNhiem", "WorldBank"]
     assert list(bd["so_dong"]) == [2, 2, 1]
-    assert list(bd["so_cot"]) == [6, 2, 4]
+    assert list(bd["so_cot"]) == [6, 3, 4]
 
 
 def test_noi_khong_khop_ma_nghe(tmp_path):
@@ -114,7 +116,7 @@ def test_noi_khong_khop_ma_nghe(tmp_path):
 
     df_diem = pd.DataFrame(
         [
-            {"ISCO_08": "9911", "mean_score_2025": 0.5},
+            {"ISCO_08": "9911", "Title": "Unknown", "mean_score_2025": 0.5},
         ]
     )
     df_diem.to_excel(diem.duong_dan, index=False)
@@ -157,6 +159,7 @@ def _bang_loi() -> pd.DataFrame:
                 "Total",
             ],
             "isco2": ["25", "25", "61", "61", "25", "61", "25", 1],
+            "Title": ["A", "A", "B", "B", "A", "B", "A", "B"],
             "time": [2022, 2022, 2022, 2022, 2025, 2025, 2025, 2025],
             "obs_value": ["100", 100.0, 48, "abc", None, -5, 60, "10"],
             "diem_phoi_nhiem_isco2": [0.8, 0.8, 0.2, 0.2, 0.8, 0.2, None, None],

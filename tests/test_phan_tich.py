@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 from phoi_nhiem_ai.phan_tich import PhanTichPhoiNhiem, tong_hop, tra_loi_cau_hoi
-from phoi_nhiem_ai.lop_co_so import ThieuCotError
+from phoi_nhiem_ai.lop_co_so import LoiPhanTich, ThieuCotError
 
 
 
@@ -33,11 +33,11 @@ def test_diem_co_trong_so_tong_bang_khong():
     assert math.isnan(ket_qua)
 
 def test_diem_co_trong_so_lech_index():
-    """Kiểm tra trường hợp lệch index phải ném ra lỗi ValueError."""
+    """Kiểm tra trường hợp lệch index phải ném ra lỗi LoiPhanTich."""
     viec_lam = pd.Series([100.0, 200.0], index=["A", "B"])
     diem = pd.Series([0.3, 0.7], index=["A", "C"])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(LoiPhanTich):
         PhanTichPhoiNhiem.diem_co_trong_so(viec_lam, diem)
 
 
@@ -91,10 +91,10 @@ def test_lay_nam_tu_dong_tu_df_khi_khong_co_cau_hinh():
     assert isinstance(nam_cuoi, int)
 
 def test_lay_nam_bao_loi_khi_df_rong():
-    """Truyen DataFrame rong phai nem ra ValueError."""
+    """Truyen DataFrame rong phai nem ra LoiPhanTich."""
     df_rong = pd.DataFrame(columns=["time"])
 
-    with pytest.raises(ValueError, match="df bi rong"):
+    with pytest.raises(LoiPhanTich, match="df bi rong"):
         PhanTichPhoiNhiem.lay_nam_dau_cuoi(df_rong, cau_hinh=None)
 
 # ---------------------------------------------------------------------------
@@ -232,7 +232,7 @@ def test_top_nghe_khac_thu_hang_ky_thuat_va_dong_gop():
 
 
 def test_top_nghe_bao_loi_sai_nam_hoac_top_n():
-    """Truyen nam khong co trong tap can bang hoac top_n <= 0 phai nem ValueError."""
+    """Truyen nam khong co trong tap can bang hoac top_n <= 0 phai nem LoiPhanTich."""
     df = pd.DataFrame([
         {"ref_area": "VNM", "time": 2022, "source": "LFS", "sex": "SEX_T",
          "isco2": "41", "obs_value": 100.0, "diem_phoi_nhiem_isco2": 0.6},
@@ -242,13 +242,13 @@ def test_top_nghe_bao_loi_sai_nam_hoac_top_n():
     cau_hinh = CauHinhGia({"phan_tich": {"nam_dau": 2022, "nam_cuoi": 2025}})
     pt = PhanTichPhoiNhiem(df, cau_hinh=cau_hinh)
 
-    with pytest.raises(ValueError, match="khong ton tai"):
+    with pytest.raises(LoiPhanTich, match="khong ton tai"):
         pt.top_nghe(nam=2099, top_n=5)
 
-    with pytest.raises(ValueError, match="top_n"):
+    with pytest.raises(LoiPhanTich, match="top_n"):
         pt.top_nghe(nam=2025, top_n=0)
 
-    with pytest.raises(ValueError, match="top_n"):
+    with pytest.raises(LoiPhanTich, match="top_n"):
         pt.top_nghe(nam=2025, top_n=-3)
 
 
@@ -300,40 +300,39 @@ def test_tong_hop_tinh_dung_thong_ke_mo_ta():
 
 
 def test_tong_hop_nem_thieu_cot_error():
-    """Truyen cot khong ton tai trong 'theo' hoac 'cot_gia_tri' phai nem ThieuCotError."""
+    """Truyen cot khong ton tai trong 'theo' phai nem ThieuCotError."""
     df = pd.DataFrame({
         "ma_vung": ["EAS", "NAC"],
         "diem_phoi_nhiem_isco2": [0.3, 0.5],
     })
 
-    # Thieu cot trong tham so 'theo' (dang str va list)
     with pytest.raises(ThieuCotError):
-        tong_hop(df, theo="cot_khong_ton_tai")
+        tong_hop(df, theo=["cot_khong_ton_tai"])
 
     with pytest.raises(ThieuCotError):
         tong_hop(df, theo=["ma_vung", "ma_thu_nhap"])
 
-    # Thieu cot gia tri muc tieu
+    df_thieu_diem = pd.DataFrame({"ma_vung": ["EAS", "NAC"]})
     with pytest.raises(ThieuCotError):
-        tong_hop(df, theo="ma_vung", cot_gia_tri="obs_value")
+        tong_hop(df_thieu_diem, theo=["ma_vung"])
 
 
 def test_tong_hop_bao_loi_khi_theo_rong():
-    """Truyen danh sach 'theo' rong phai nem ValueError."""
+    """Truyen danh sach 'theo' rong phai nem LoiPhanTich."""
     df = pd.DataFrame({
         "ma_vung": ["EAS"],
         "diem_phoi_nhiem_isco2": [0.3],
     })
 
-    with pytest.raises(ValueError, match="theo"):
+    with pytest.raises(LoiPhanTich, match="theo"):
         tong_hop(df, theo=[])
 
 
 def test_tong_hop_df_rong_tra_ve_bang_rong_chuan_cot():
     """Khi df rong nhung du cot hop le, tra ve DataFrame 0 dong dung cot chuan."""
-    df_rong = pd.DataFrame(columns=["ma_vung", "thay_doi"])
+    df_rong = pd.DataFrame(columns=["ma_vung", "diem_phoi_nhiem_isco2"])
 
-    ket_qua = tong_hop(df_rong, theo="ma_vung", cot_gia_tri="thay_doi")
+    ket_qua = tong_hop(df_rong, theo=["ma_vung"])
 
     assert ket_qua.empty
     assert list(ket_qua.columns) == [
