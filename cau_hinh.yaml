@@ -5,7 +5,7 @@ thong_tin:
     - "24280029 - Nguyễn Minh Trung"
     - "24280028 - Phạm Quốc Triều"
     - "24280027 - Lâm Nhật Tiến"
-
+  cau_hoi: "Khi cố định chỉ số phơi nhiễm GenAI năm 2025 vào cơ cấu việc làm theo nghề, điểm phơi nhiễm có trọng số việc làm thay đổi bao nhiêu trong giai đoạn 2022–2025 và chênh lệch bao nhiêu giữa nam, nữ và các nhóm thu nhập quốc gia hiện hành?"
 duong_dan:
   ilostat: data/raw/EMP_TEMP_SEX_OC2_NB_A.csv
   diem_phoi_nhiem: data/external/Final_Scores_ISCO08_Gmyrek_et_al_2025.xlsx
@@ -22,12 +22,12 @@ lam_sach:
   cot_bat_buoc:
     ilostat: [ref_area.label, source.label, sex.label, classif1.label, time, obs_value]
     diem_phoi_nhiem: [ISCO_08, mean_score_2025, Title]
-    bang_noi: [ref_area, source, sex, isco2, time, obs_value, diem_phoi_nhiem_isco2, ma_vung, ma_thu_nhap]
+    bang_noi: [ref_area, source, sex, isco2, Title, time, obs_value, diem_phoi_nhiem_isco2, ma_vung, ma_thu_nhap]
     world_bank: [id, name, region.id, incomeLevel.id]
   cot_so: [obs_value, time, diem_phoi_nhiem_isco2]
   cot_danh_muc: [ref_area, source, sex, isco2, Title, ma_vung, ma_thu_nhap]
   anh_xa_gioi: {TOTAL: SEX_T, MALE: SEX_M, FEMALE: SEX_F, OTHER: SEX_O}
-  bo_dong_neu_thieu: [ref_area, sex, isco2, Title, time, obs_value]
+  bo_dong_neu_thieu: [ref_area, sex, isco2, time, obs_value]
 
 phan_tich:
   nam_dau: 2022
